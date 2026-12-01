@@ -1,6 +1,6 @@
 export type DayKey = string;
 export type Repeat = { kind: 'daily' | 'weekdays' | 'days' | 'interval' | 'weekly' | 'monthly'; days?: number[]; interval?: number };
-export type Task = { id: string; title: string; start: DayKey; time?: string; category?: string; priority: boolean; repeat?: Repeat; remind: boolean; series?: string; effective?: DayKey; archived?: DayKey };
+export type Task = { photos?: string[]; id: string; title: string; start: DayKey; time?: string; category?: string; priority: boolean; repeat?: Repeat; remind: boolean; series?: string; effective?: DayKey; archived?: DayKey };
 export type Occurrence = { done?: boolean; hidden?: boolean; rank?: number };
 export type Day = { items: Record<string, Occurrence>; photo?: string; note?: string; mood?: number };
 export type Category = { id: string; name: string; color: number };

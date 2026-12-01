@@ -2,13 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { listArtwork, replaceArtwork, type Artwork } from './data';
 import { delta } from './model';
-import { quoteIndex, quotes } from './quotes';
+import { DailyQuote } from './diary-details';
 import { ArtworkDivider } from './view-controls';
 import { ChevronRight } from 'lucide-react';
 import { useReactive } from './reactive';
 
-const images = import.meta.glob('./assets/art/*/*.{webp,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-export const quoteFor = (date: string) => quotes[quoteIndex(date)];
+const images = import.meta.glob('./assets/art/*/*.{svg,webp,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const symbol = 'daybook-artwork';
 export async function selectArtwork(files: FileList) {
   const accepted = [...files].filter(file => /^image\/(jpeg|png|webp|avif)$/i.test(file.type) && file.size <= 30_000_000).slice(0, 24);
@@ -63,13 +62,12 @@ export function ArtworkPanel({ mood, date }: { mood: string; date: string }) {
     return () => URL.revokeObjectURL(url);
   }, [item]);
   const image = preferred?.id === item?.id && preferred ? preferred.url : bundled[index % bundled.length];
-  const quote = quoteFor(date);
   return <aside className="artwork-panel" data-mood={mood} aria-label="Daily artwork" {...reactive.events}>
-    <AnimatePresence initial={false}>{image && <motion.img key={image} src={image} alt="" loading="lazy" style={reactive.points}
+    <AnimatePresence initial={false}>{image && <motion.img key={image} src={image} alt="" loading="lazy" style={{ ...reactive.points, objectPosition: '50% 43%' }}
       initial={{ opacity: 0, filter: 'blur(3px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} />}</AnimatePresence>
     <ArtworkDivider />
-    {count > 1 && <button className="next-art" aria-label="Next photograph" title="Next photograph" onClick={() => choose({ rotation, offset: (offset + 1) % count })}><ChevronRight size={17} /></button>}
-    <div className="artwork-quote"><blockquote>“{quote.text}”</blockquote><cite>— {quote.author}</cite></div>
+    {count > 1 && <button className="next-art" aria-label="Next artwork" title="Next artwork" onClick={() => choose({ rotation, offset: (offset + 1) % count })}><ChevronRight size={17} /></button>}
+    <DailyQuote date={date} panel />
   </aside>;
 }
 

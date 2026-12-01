@@ -129,7 +129,9 @@ export function Photo({ name, alt, className = '' }: { name?: string; alt: strin
   return src ? <img className={className} src={src} alt={alt} /> : null;
 }
 export function PhotoActions({ date, hasPhoto = false }: { date: string; hasPhoto?: boolean }) {
-  const { attach, notice } = useJournal(), run = useAction();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => setConfirmDelete(false), [date, hasPhoto]);
+  const { attach, removeDailyPhoto, notice } = useJournal(), run = useAction();
   const camera = useRef<HTMLInputElement>(null), gallery = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const select = (file?: File) => {
@@ -153,6 +155,8 @@ export function PhotoActions({ date, hasPhoto = false }: { date: string; hasPhot
     <input hidden ref={gallery} type="file" accept="image/*" aria-label="Gallery upload" onChange={event => { select(event.target.files?.[0]); event.target.value = ''; }} />
     <Action icon={Camera} disabled={busy} onClick={() => Capacitor.isNativePlatform() ? run(takeNative()) : camera.current?.click()}>Camera</Action>
     <Action icon={ImagePlus} disabled={busy} onClick={() => gallery.current?.click()}>{busy ? 'Saving…' : hasPhoto ? 'Replace' : 'Gallery'}</Action>
+    {hasPhoto && (confirmDelete ? <><Action disabled={busy} onClick={() => run(removeDailyPhoto(date).then(() => notice('Daily photo deleted.')))}>Confirm photo deletion</Action>
+      <Action onClick={() => setConfirmDelete(false)}>Keep photo</Action></> : <Action variant="quiet" onClick={() => setConfirmDelete(true)}>Delete daily photo</Action>)}
   </div>;
 }
 export function Proceed({ children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {

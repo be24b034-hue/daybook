@@ -1,18 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Bell, Check, Clock3, Flag, Pause, Play, Plus } from 'lucide-react';
-import { counts, done, id, key, offset, pad, pretty, setDay, tasksOn, validDay, validTime, type Repeat, type Task } from './model';
+import { counts, done, parseEntry, id, key, offset, pad, pretty, setDay, tasksOn, validDay, validTime, type Repeat, type Task } from './model';
 import { requestReminders, tap } from './platform';
 import { useAction, useJournal } from './state';
-import { Action, Card, Modal, Ring, Toggle } from './ui';
+import { deletePhoto, preparePhoto, putPhoto } from './data';
+import { Photo, Action, Card, Modal, Ring, Toggle } from './ui';
 
 const repeatOptions: { name: string; value: Repeat['kind'] | '' }[] = [
   { name: 'Never', value: '' }, { name: 'Daily', value: 'daily' }, { name: 'Weekdays', value: 'weekdays' }, { name: 'Specific days', value: 'days' },
   { name: 'Every X days', value: 'interval' }, { name: 'Weekly', value: 'weekly' }, { name: 'Monthly', value: 'monthly' },
 ];
-export function TaskEditor({ task, existing, onClose, save }: { task: Task; existing: boolean; onClose: () => void; save: (task: Task) => Promise<void> }) {
+export function TaskEditor({ task, existing, remove, onClose, save }: { remove: () => Promise<void>; task: Task; existing: boolean; onClose: () => void; save: (task: Task) => Promise<void> }) {
   const { today, data, notice } = useJournal(), run = useAction();
   const [draft, setDraft] = useState(task), [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
+  const [previews, setPreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = files.map(file => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [files]);
   const patch = (values: Partial<Task>) => setDraft(current => ({ ...current, ...values }));
   const valid = draft.title.trim() && validDay(draft.start) && (!draft.time || validTime(draft.time)) &&
     (draft.repeat?.kind !== 'days' || (draft.repeat.days?.length ?? 0) > 0) &&
@@ -20,15 +30,25 @@ export function TaskEditor({ task, existing, onClose, save }: { task: Task; exis
   const submit = async () => {
     setBusy(true);
     try {
-      let remind = Boolean(draft.time && draft.remind);
+      const parsed = existing ? draft : parseEntry(draft.title, today, draft.start);
+      if (!parsed.title.trim()) { notice('Enter a task name.'); return; }
+      const item = { ...draft, ...parsed, time: parsed.time ?? draft.time, repeat: parsed.repeat ?? draft.repeat };
+      let remind = Boolean(item.time && draft.remind);
       if (remind && !await requestReminders()) {
         remind = false;
         notice('The task was saved without a reminder. Allow notifications to add one.');
       }
-      await save({ ...draft, title: draft.title.trim(), remind });
+      const staged: string[] = [];
+      try {
+        for (const file of files) staged.push(await putPhoto(await preparePhoto(file)));
+        await save({ ...item, photos: [...(draft.photos ?? []), ...staged], title: item.title.trim(), remind });
+      } catch (error) {
+        await Promise.allSettled(staged.map(deletePhoto));
+        throw error;
+      }
     } finally { setBusy(false); }
   };
-  return <Modal title={existing ? 'Edit task' : 'New task'} onClose={onClose}>
+  return <Modal title={existing ? 'Edit task' : 'New task'} onClose={() => { if (!busy) onClose(); }}>
     <form className="form-stack task-editor" onSubmit={event => { event.preventDefault(); if (valid) run(submit()); }}>
       <label className="floating-field"><input autoFocus placeholder=" " required value={draft.title} maxLength={180} onChange={event => patch({ title: event.target.value })} /><span>Task name</span></label>
       <div className="editor-grid">
@@ -48,6 +68,20 @@ export function TaskEditor({ task, existing, onClose, save }: { task: Task; exis
         return <Action key={name} aria-pressed={active} onClick={() => patch({ repeat: { kind: 'days', days: active ? selected.filter(item => item !== day) : [...selected, day] } })}>{name}</Action>;
       })}</div>}
       {draft.repeat?.kind === 'interval' && <label className="field"><span>Repeat every how many days?</span><input type="number" min={1} max={365} value={draft.repeat.interval || ''} onChange={event => patch({ repeat: { kind: 'interval', interval: Number(event.target.value) } })} /></label>}
+      <section className="task-photos" aria-label="Task photos">
+        <div><span>Task photos</span><Action variant="quiet" disabled={busy} onClick={() => picker.current?.click()}>Add photos</Action></div>
+        <input ref={picker} type="file" multiple hidden accept="image/*" aria-label="Choose task photos" onChange={event => {
+          const selected = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = '';
+          setFiles(current => [...current, ...selected]);
+        }} />
+        <ul>{draft.photos?.map((name, i) => <li key={name}><Photo name={name} alt={'Task photo ' + (i + 1)} />
+          <button type="button" disabled={busy} aria-label={'Remove task photo ' + (i + 1)} onClick={() => patch({ photos: draft.photos?.filter(id => id !== name) })}>Remove</button></li>)}
+          {previews.map((src, i) => <li key={src}><img src={src} alt={'New photo ' + (i + 1)} />
+          <button type="button" disabled={busy} aria-label={'Remove new photo ' + (i + 1)} onClick={() => setFiles(current => current.filter((_, index) => index !== i))}>Remove</button></li>)}</ul>
+      </section>
+      {existing && (confirmDelete ? <div className="chip-row"><span>Delete task and its photos?</span>
+        <Action disabled={busy} onClick={() => run(remove())}>Confirm delete</Action><Action onClick={() => setConfirmDelete(false)}>Keep task</Action></div>
+        : <Action variant="quiet" disabled={busy} onClick={() => task.repeat ? run(remove()) : setConfirmDelete(true)}>{task.repeat ? 'Delete this occurrence' : 'Delete task'}</Action>)}
       <Toggle title="Priority" icon={Flag} checked={draft.priority} onChange={priority => patch({ priority })} />
       {draft.time && <Toggle title="Task reminder" icon={Bell} checked={draft.remind} onChange={remind => patch({ remind })} />}
       <Action type="submit" variant="primary" icon={existing ? Check : Plus} disabled={!valid || busy}>{existing ? 'Save changes' : 'Add task'}</Action>

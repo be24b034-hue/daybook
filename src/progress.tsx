@@ -9,11 +9,11 @@ import { Action, Card, DateArrows, EmptyArt, Header, Modal, Photo, PhotoActions,
 
 type Frame = { date: string; name: string };
 const dateLabel = (date: string) => pretty(date, { month: 'long', day: 'numeric', year: 'numeric' });
-export default function Progress() {
+export default function Progress({ initialPhoto }: { initialPhoto?: string }) {
   const { data, today } = useJournal(), run = useAction();
-  const [month, setMonth] = useState(today.slice(0, 7) + '-01');
-  const [mode, setMode] = useState<'viewer' | 'compare' | 'timelapse'>();
-  const [index, setIndex] = useState(0), [selection, setSelection] = useState<string[]>([]), [selecting, setSelecting] = useState(false);
+  const [month, setMonth] = useState((initialPhoto ?? today).slice(0, 7) + '-01');
+  const [mode, setMode] = useState<'viewer' | 'compare' | 'timelapse' | undefined>(initialPhoto ? 'viewer' : undefined);
+  const [index, setIndex] = useState(() => Math.max(0, Object.keys(data.days).filter(day => data.days[day].photo).sort().indexOf(initialPhoto ?? ''))), [selection, setSelection] = useState<string[]>([]), [selecting, setSelecting] = useState(false);
   const [playing, setPlaying] = useState(false), [split, setSplit] = useState(52), [busy, setBusy] = useState(false);
   const frames: Frame[] = useMemo(() => Object.entries(data.days).flatMap(([date, day]) => day.photo ? [{ date, name: day.photo }] : []).sort((a, b) => a.date.localeCompare(b.date)), [data.days]);
   const active = frames[index];

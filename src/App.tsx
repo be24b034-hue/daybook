@@ -5,13 +5,14 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Capacitor } from '@capacitor/core';
 import { emitTo, listen } from '@tauri-apps/api/event';
 import { desktop, syncNotifications, unlock } from './platform';
-import { dateOf, id, key, offset, parseEntry, pretty, qualifies, revise, streaks, tasksOn, weekOf, type Task } from './model';
+import { dateOf, id, key, offset, parseEntry, pretty, qualifies, revise, setItem, streaks, tasksOn, weekOf, type Task } from './model';
 import { StoreProvider, useAction, useJournal } from './state';
 import { Action, IconAction, Mark, Modal, pageMotion, spring, swatches } from './ui';
 import { Launch, Onboarding } from './onboarding';
 import { Planner, ranges, type Range } from './planner';
 import { Focus, Review, TaskEditor } from './dialogs';
 import { FullscreenButton } from './view-controls';
+import { DailyQuote, MonthTally } from './diary-details';
 import { ArtworkPanel } from './artwork';
 import { QuickPopup } from './windows';
 import { useReactive } from './reactive';
@@ -51,12 +52,14 @@ export default function App() {
 
 function Journal() {
   const { data, today, change, attach, toasts, dismissToast, celebrate, notice } = useJournal(), run = useAction();
+  const [photoDate, setPhotoDate] = useState<string>();
   const upload = useRef<HTMLInputElement>(null);
   const [screen, setScreen] = useState<Screen>(currentScreen), [range, setRange] = useState<Range>('Today'), [chosen, setChosen] = useState<string>();
   const [overlay, setOverlay] = useState<Overlay>(), [installPrompt, setInstallPrompt] = useState<InstallPrompt>(), [installed, setInstalled] = useState(standalone);
   const [locked, setLocked] = useState(data.settings.lock), [authenticating, setAuthenticating] = useState(false);
   const date = chosen ?? (range === 'Tomorrow' ? offset(today, 1) : today);
   const go = useCallback((next: Screen) => {
+    if (next !== 'progress') setPhotoDate(undefined);
     setScreen(next);
     if (currentScreen() !== next) location.hash = next;
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -115,6 +118,7 @@ function Journal() {
       else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setOverlay({ kind: 'palette' }); }
       else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') { event.preventDefault(); upload.current?.click(); }
       else if ((event.ctrlKey || event.metaKey) && event.code === 'Backslash') { event.preventDefault(); run(change(current => ({ ...current, settings: { ...current.settings, artwork: current.settings.artwork === false } }))); }
+      else if (!event.ctrlKey && !event.metaKey && !event.altKey && !editing && !overlay && event.key.toLowerCase() === 't') { pickRange('Today'); go('today'); }
       else if (!event.altKey && !editing && !overlay && /^[123]$/.test(event.key)) {
         pickRange(ranges[Number(event.key) - 1]); go('today');
       } else if (!event.ctrlKey && !event.metaKey && !event.altKey && !editing && !overlay && screen === 'today' && range !== 'Later' && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
@@ -161,13 +165,30 @@ function Journal() {
   const close = () => setOverlay(undefined);
   const draftDate = range === 'Later' ? offset(today, 2) : date;
   const art = data.settings.artwork !== false;
+  const [wide, setWide] = useState(() => matchMedia('(min-width:1100px)').matches);
+  useEffect(() => {
+    const query = matchMedia('(min-width:1100px)');
+    const update = () => setWide(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const showArt = art && wide;
+  const journalDate = screen === 'today' && range !== 'Later' ? date : today;
+  const added = (day: string) => notice('Added to ' + dateOf(day).toLocaleDateString('en-GB', { weekday: 'short' }) + ', ' + dateOf(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+    () => { pickDate(day); go('today'); }, 'View');
   const editTask = (task: Task, date: string, existing: boolean) => setOverlay({ kind: 'task', task, date, existing });
   const saveTask = async (item: Task) => {
     if (overlay?.kind !== 'task') return;
     await change(current => overlay.existing ? revise(current, item, overlay.date) : { ...current, tasks: [...current.tasks, item] });
-    if (!overlay.existing && screen === 'today' && range !== 'Later') pickDate(item.start);
-    close(); notice(overlay.existing ? 'Task updated.' : 'Task added.');
+    close();
+    if (overlay.existing) notice('Task updated.'); else added(item.start);
   };
+  const messages = <div className="toast-stack" aria-live="polite"><AnimatePresence>{toasts.map(item => <motion.div layout key={item.id} className="toast" role="status"
+      initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 26 }} transition={spring}
+      drag="x" dragConstraints={{ left: 0, right: 0 }} onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 55) dismissToast(item.id); }}>
+      <span>{item.message}</span>{item.action && <button type="button" onClick={() => { item.action?.(); dismissToast(item.id); }}>{item.label}</button>}
+      <button type="button" className="toast-close" aria-label="Dismiss message" onClick={() => dismissToast(item.id)}><X size={15} /></button>
+    </motion.div>)}</AnimatePresence></div>;
   return <>
     {desktop() && <TitleBar artwork={art} toggle={() => run(change(current => ({ ...current, settings: { ...current.settings, artwork: !art } })))} />}
     {!data.settings.onboarded ? <Onboarding /> : locked ? <div className="locked"><Mark size={75} animated /><h1>Daybook is locked.</h1><Action variant="primary" icon={LockKeyhole} disabled={authenticating} onClick={() => run(tryUnlock())}>Unlock Daybook</Action></div> :
@@ -180,10 +201,10 @@ function Journal() {
           <button className="brand" type="button" onClick={() => { pickRange('Today'); go('today'); }}><Mark /><span>Daybook</span></button>
           <Action icon={Plus} variant="primary" className="sidebar-add" onClick={() => newTask(draftDate)}>New task <kbd>Ctrl N</kbd></Action>
           <nav aria-label="Desktop navigation">{navigation.flatMap(({ id, name, Icon }) => [
-            <NavItem key={id} Icon={Icon} name={name} active={screen === id && (id !== 'today' || range !== 'Later')} onClick={() => { if (id === 'today') pickRange('Today'); go(id); }} />,
+            <NavItem key={id} Icon={Icon} name={name} active={screen === id && (id !== 'today' || (range !== 'Later' && date === today))} onClick={() => { if (id === 'today') pickRange('Today'); go(id); }} />,
             ...(id === 'today' ? [<NavItem key="upcoming" Icon={CalendarRange} name="Upcoming" active={screen === 'today' && range === 'Later'} onClick={() => { pickRange('Later'); go('today'); }} />] : []),
           ])}</nav>
-          <RailCalendar date={date} select={value => { pickDate(value); go('today'); }} />
+          <RailCalendar showStreak={screen !== 'today' || (range !== 'Later' && date <= today)} date={date} select={value => { pickDate(value); go('today'); }} />
           <div className="sidebar-bottom">{!desktop() && <FullscreenButton />}
             <Action icon={Search} variant="quiet" onClick={() => setOverlay({ kind: 'palette' })}>Command palette <kbd>Ctrl K</kbd></Action>
             {!desktop() && !installed && <Action icon={ArrowDownToLine} variant="quiet" onClick={() => run(install())}>Install app</Action>}
@@ -193,33 +214,43 @@ function Journal() {
         <main className={'main-area ' + (screen === 'today' ? 'today-area' : '')}>
           <div className="mobile-brand"><button type="button" className="brand" onClick={() => { pickRange('Today'); go('today'); }}><Mark size={26} /><span>Daybook</span></button>{!desktop() && <FullscreenButton />}<IconAction icon={Search} label="Open command palette" onClick={() => setOverlay({ kind: 'palette' })} /></div>
           {!desktop() && <IconAction className="art-toggle" icon={PanelRight} label="Toggle artwork panel" onClick={() => run(change(current => ({ ...current, settings: { ...current.settings, artwork: !art } })))} />}
+          {screen !== 'today' && messages}
           <Suspense fallback={<div className="page-skeleton" />}>
             <AnimatePresence mode="wait">
-              {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => go('progress')} /></motion.div>}
-              {screen === 'progress' && <Progress key="progress" />}
+              {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner messages={messages} added={added} range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => { setPhotoDate(date); go('progress'); }} /></motion.div>}
+              {screen === 'progress' && <Progress key="progress" initialPhoto={photoDate} />}
               {screen === 'insights' && <Insights key="insights" />}
               {screen === 'settings' && <Settings key="settings" install={() => run(install())} installed={installed} />}
             </AnimatePresence>
           </Suspense>
+          {!showArt && <DailyQuote date={journalDate} />}
         </main>
-        {art && <ArtworkPanel mood={screen} date={today} />}
+        {showArt && <ArtworkPanel mood={screen} date={journalDate} />}
         <nav className="mobile-nav" aria-label="Mobile navigation">
           {navigation.map(({ id, name, Icon }, index) => <div className="mobile-nav-slot" key={id} style={{ gridColumn: index >= 2 ? index + 2 : index + 1 }}>
-            <NavItem mobile Icon={Icon} name={name} active={screen === id} onClick={() => go(id)} /></div>)}
+            <NavItem mobile Icon={Icon} name={name} active={screen === id && (id !== 'today' || (date === today && range !== 'Later'))} onClick={() => { if (id === 'today') pickRange('Today'); go(id); }} /></div>)}
           <motion.button type="button" className="mobile-add" whileTap={{ scale: 0.92 }} aria-label="New task" onClick={() => newTask(draftDate)}><Plus size={25} /></motion.button>
         </nav>
       </div>}
-    {!locked && overlay?.kind === 'task' && <TaskEditor key={overlay.task.id} task={overlay.task} existing={overlay.existing} onClose={close} save={saveTask} />}
+    {(!data.settings.onboarded || locked) && messages}
+    {!locked && overlay?.kind === 'task' && <TaskEditor key={overlay.task.id} task={overlay.task} existing={overlay.existing} onClose={close} save={saveTask} remove={async () => {
+      const { date, task } = overlay;
+      if (!task.repeat) {
+        await change(current => ({ ...current, tasks: current.tasks.filter(item => item.id !== task.id),
+          days: Object.fromEntries(Object.entries(current.days).map(([day, entry]) => {
+            if (!(task.id in entry.items)) return [day, entry];
+            const items = { ...entry.items }; delete items[task.id]; return [day, { ...entry, items }];
+          })) }));
+        close(); notice('Task deleted.'); return;
+      }
+      await change(current => setItem(current, date, task.id, { hidden: true }));
+      close(); notice('Task deleted.', () => run(change(current => setItem(current, date, task.id, { hidden: false }))));
+    }} />}
     {!locked && overlay?.kind === 'review' && <Review date={overlay.date} onClose={close} />}
     {!locked && overlay?.kind === 'focus' && <Focus task={overlay.task} onClose={close} />}
     {!locked && overlay?.kind === 'palette' && <Palette date={date} go={next => { go(next); close(); }} newTask={() => newTask(draftDate)} review={() => setOverlay({ kind: 'review', date })} edit={task => editTask(task, date, true)} close={close} />}
     {!locked && overlay?.kind === 'install' && <Modal title="Install Daybook" onClose={close}><p className="muted">On Android, open Daybook in Chrome. In Chrome’s menu, choose <strong>Install app</strong> or <strong>Add to Home screen</strong>. Open the icon once while online so the journal can start offline.</p><Action variant="primary" onClick={close}>Done</Action></Modal>}
-    <div className="toast-stack" aria-live="polite"><AnimatePresence>{toasts.map(item => <motion.div layout key={item.id} className="toast" role="status"
-      initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 26 }} transition={spring}
-      drag="x" dragConstraints={{ left: 0, right: 0 }} onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 55) dismissToast(item.id); }}>
-      <span>{item.message}</span>{item.undo && <button type="button" onClick={() => { item.undo?.(); dismissToast(item.id); }}>Undo</button>}
-      <button type="button" className="toast-close" aria-label="Dismiss message" onClick={() => dismissToast(item.id)}><X size={15} /></button>
-    </motion.div>)}</AnimatePresence></div>
+
     <AnimatePresence>{Boolean(celebrate) && !locked && <motion.div className="milestone" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
       <InkBurst />
       <Mark size={42} /><h2>{celebrate} days in a row</h2>
@@ -266,7 +297,7 @@ function Palette({ date, go, newTask, review, edit, close }: {
     </form>
   </Modal>;
 }
-function RailCalendar({ date, select }: { date: string; select: (value: string) => void }) {
+function RailCalendar({ date, select, showStreak }: { showStreak: boolean; date: string; select: (value: string) => void }) {
   const { data, today } = useJournal();
   const [month, setMonth] = useState(date.slice(0, 7) + '-01');
   useEffect(() => { setMonth(date.slice(0, 7) + '-01'); }, [date]);
@@ -280,9 +311,7 @@ function RailCalendar({ date, select }: { date: string; select: (value: string) 
         const day = offset(start, i);
         return <button type="button" key={day} data-current={day === today} data-selected={day === date} className={day.slice(0, 7) !== month.slice(0, 7) ? 'outside' : ''} aria-label={pretty(day, { dateStyle: 'full' })} onClick={() => select(day)}>{Number(day.slice(-2))}</button>;
       })}</div>
-    <div className="rail-streak"><span>Streak</span><strong>{streak} {streak === 1 ? 'day' : 'days'}</strong>
-      <div aria-label="Daily streak tally">{Array.from({ length: 14 }, (_, index) => <i key={index} className={qualifies(data, offset(today, index - 13)) ? 'filled' : ''} />)}</div>
-    </div>
+    {showStreak && <div className="rail-streak"><span>Streak</span><strong>{streak} {streak === 1 ? 'day' : 'days'}</strong><MonthTally /></div>}
   </div>;
 }
 function TitleBar({ artwork, toggle }: { artwork: boolean; toggle: () => void }) {

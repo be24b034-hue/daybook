@@ -5,7 +5,7 @@ import { counts, dateOf, delta, done, habitStreak, id, move, offset, parseEntry,
 import { useAction, useJournal } from './state';
 import { tap } from './platform';
 import { Action, Card, DateArrows, Empty, EmptyArt, Flame, IconAction, NumberUp, Photo, PhotoActions, Ring, categoryColors, spring } from './ui';
-import { quoteIndex, quotes } from './quotes';
+import { MonthTally } from './diary-details';
 import { paperTick, useReactive } from './reactive';
 
 export type Range = 'Today' | 'Tomorrow' | 'Later';
@@ -13,8 +13,8 @@ export const ranges: Range[] = ['Today', 'Tomorrow', 'Later'];
 export type EditTask = (task: Task, date: string, existing: boolean) => void;
 
 const quickTitle = 'Add a task';
-export function Planner({ range, setRange, date, setDate, edit, focus, review, progress }: {
-  range: Range; setRange: (mode: Range) => void; date: string; setDate: (date: string) => void;
+export function Planner({ added, messages, range, setRange, date, setDate, edit, focus, review, progress }: {
+  messages: ReactNode; added: (day: string) => void; range: Range; setRange: (mode: Range) => void; date: string; setDate: (date: string) => void;
   edit: EditTask; focus: (task: Task) => void; review: (date: string) => void; progress: () => void;
 }) {
   const { data, today, change, notice } = useJournal(), run = useAction();
@@ -38,14 +38,12 @@ export function Planner({ range, setRange, date, setDate, edit, focus, review, p
     if (!parsed.title) return;
     const task = draft();
     run(change(current => ({ ...current, tasks: [...current.tasks, task] })).then(() => {
-      tap(); setEntry(''); notice('Added to ' + pretty(task.start, { weekday: 'long' }));
-      if (!upcoming && task.start !== date) setDate(task.start);
+      tap(); setEntry(''); added(task.start);
     }));
   };
   const upcomingDays = upcoming ? Array.from({ length: horizon }, (_, i) => offset(today, i + 2)).filter(day => tasksOn(data, day).length) : [];
-  const qIndex = quoteIndex(today);
-  const quote = quotes[qIndex], saved = data.favourites.includes(qIndex);
-  const photo = data.days[today]?.photo;
+  const photo = data.days[date]?.photo;
+  const future = upcoming || date > today;
   const weekEnd = offset(week, 6);
   const monthTitle = week.slice(0, 7) === weekEnd.slice(0, 7)
     ? pretty(weekEnd, { month: 'long', year: 'numeric' })
@@ -59,6 +57,7 @@ export function Planner({ range, setRange, date, setDate, edit, focus, review, p
             initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={spring}>{date.slice(-2)}</motion.span></AnimatePresence>
           <span className="diary-label"><span>{month}</span><span>{pretty(date, { weekday: 'long' })} · {present.getFullYear()}</span></span>
         </motion.h1>}
+        {!isToday && <Action variant="quiet" onClick={() => setRange('Today')}>Back to today <kbd>T</kbd></Action>}
         {reviewButton}
       </header>
       <div className="planner-controls">
@@ -89,37 +88,29 @@ export function Planner({ range, setRange, date, setDate, edit, focus, review, p
         <div className="section-heading"><div><h2>{upcoming ? 'Upcoming' : 'Tasks'}</h2></div>
           <Action icon={Plus} variant="quiet" onClick={() => edit(draft(), parsed.start, false)}>Add</Action></div>
         <motion.form layout className="quick-add" onSubmit={add}>
-          <Plus size={18} /><input aria-label="Quick add a task" placeholder={quickTitle + '…'} value={entry} onChange={event => setEntry(event.target.value)} maxLength={180} />
+          <Plus size={18} /><input aria-label="Quick add a task" placeholder={isToday || upcoming ? quickTitle + '…' : 'Add a task to ' + pretty(date, { weekday: 'long' }) + '…'} value={entry} onChange={event => setEntry(event.target.value)} maxLength={180} />
           <IconAction icon={SlidersHorizontal} label="Task details" onClick={() => edit(draft(), parsed.start, false)} />
           <IconAction icon={ArrowRight} type="submit" label="Add typed task" disabled={!entry.trim()} />
         </motion.form>
+        {messages}
         {upcoming ? upcomingDays.length ? <div className="upcoming-list">{upcomingDays.map(day => <section key={day}>
           <h3>{pretty(day, { weekday: 'long', month: 'short', day: 'numeric' })}</h3><Tasks date={day} edit={edit} focus={focus} /></section>)}</div> :
           <Empty title="Open days ahead." text="Future tasks and habits will appear here by date." /> : <Tasks date={date} edit={edit} focus={focus} />}
         {upcoming && <Action onClick={() => setHorizon(horizon + 30)}>Show more days</Action>}
       </section>
     </div>
-    <aside className="planner-aside" aria-label="Today’s journal">
-      <Card className="streak-card">
+    <aside className="planner-aside" aria-label="Day journal">
+      {!future && <Card className="streak-card">
         <div><h2>Streak</h2><motion.strong className="streak-value" key={streak.current} initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={spring}><NumberUp value={streak.current} /><span>{streak.current === 1 ? ' day' : ' days'}</span></motion.strong><p className="muted">Best {streak.best}</p></div>
-        <div className="diary-tally" aria-label="Last fourteen days">{Array.from({ length: 14 }, (_, index) => {
-          const filled = qualifies(data, offset(today, index - 13));
-          return <span key={index}>{filled && <motion.i initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={spring} />}</span>;
-        })}</div>
-      </Card>
+        <MonthTally />
+      </Card>}
       <Card className="photo-card">
-        <div className="card-heading"><h2>Today’s photo</h2>{photo && <Check size={18} />}</div>
-        {photo && <motion.button type="button" onClick={progress} className="photo-preview mounted-photo interactive-surface" aria-label="Open photo journal" {...photoMotion.events}
+        <div className="card-heading"><h2>{isToday ? 'Today’s photo' : 'Daily photo'}</h2>{!future && photo && <Check size={18} />}</div>
+        {!future && photo && <motion.button type="button" onClick={progress} className="photo-preview mounted-photo interactive-surface" aria-label="Open photo journal" {...photoMotion.events}
           style={{ ...photoMotion.points, transformPerspective: 850 }} initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-          <Photo name={photo} alt="Today’s progress photo" /><span>{pretty(today, { day: '2-digit', month: 'short', year: 'numeric' })}</span><motion.i className="cursor-spot" style={photoMotion.spot} />
+          <Photo name={photo} alt={pretty(date, { dateStyle: 'full' }) + ' progress photo'} /><span>{pretty(date, { day: '2-digit', month: 'short', year: 'numeric' })}</span><motion.i className="cursor-spot" style={photoMotion.spot} />
         </motion.button>}
-        <PhotoActions date={today} hasPhoto={Boolean(photo)} />
-      </Card>
-      <Card className="quote-card">
-        <div className="card-heading"><IconAction icon={Bookmark} label={saved ? 'Remove daily quote from favourites' : 'Save daily quote'} aria-pressed={saved} className={saved ? 'bookmarked' : ''} onClick={() => run(change(current => ({
-          ...current, favourites: current.favourites.includes(qIndex) ? current.favourites.filter(index => index !== qIndex) : [...current.favourites, qIndex],
-        })))} /></div>
-        <blockquote>“{quote.text}”</blockquote><cite>— {quote.author}, {quote.work}</cite>
+        {future ? <p className="muted">Photo opens on this day</p> : <PhotoActions date={date} hasPhoto={Boolean(photo)} />}
       </Card>
     </aside>
   </div>;
@@ -200,6 +191,7 @@ function TaskRow({ task, index, date, checked, complete, edit, onDragEnd, action
       </button>
       <button type="button" className="task-copy" aria-label={'Edit ' + task.title} onClick={edit}>
         <span className="task-title">{task.title}{checked && <motion.i initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} />}</span>
+        {Boolean(task.photos?.length) && <span className="task-photo-strip">{task.photos!.slice(0, 3).map((name, i) => <Photo key={name} name={name} alt={'Task photo ' + (i + 1)} />)}<small>{task.photos!.length} {task.photos!.length === 1 ? 'photo' : 'photos'}</small></span>}
         {(category || task.time || task.repeat || task.priority) && <span className="task-meta">
           {category && <span><i style={{ background: categoryColors[category.color % categoryColors.length] }} />{category.name}</span>}
           {task.time && <span><Clock3 size={12} />{task.time}</span>}

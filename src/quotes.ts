@@ -7,8 +7,7 @@ const mod = (value: number, size: number) => ((value % size) + size) % size;
 
 export function quoteIndex(date: string) {
   const day = delta(date, '2025-01-01');
-  // Keep the original quotation IDs so existing favourites and backups still resolve.
-  if (day % 2 === 0) return original.length + mod(day / 2, additional.length);
-  return mod(day, original.length);
+  // Saved favourites use the original numeric IDs. Rotate only the curated desk notes.
+  const selected = [0, 3, 6, 9, 10, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+  return original.length + selected[mod(day, selected.length)];
 }
-

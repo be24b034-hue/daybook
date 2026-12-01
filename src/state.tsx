@@ -2,10 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { deletePhoto, importBackup, preparePhoto, putPhoto, read, replace, write } from './data';
 import { fresh, key, setDay, streaks, type Data } from './model';
 
-type Toast = { id: string; message: string; undo?: () => void };
+type Toast = { id: string; message: string; action?: () => void; label: string };
 type Store = {
-  data: Data; today: string; celebrate: number; toasts: Toast[]; dismissToast: (id: string) => void; notice: (message: string, undo?: () => void) => void;
+  data: Data; today: string; celebrate: number; toasts: Toast[]; dismissToast: (id: string) => void; notice: (message: string, action?: () => void, label?: string) => void;
   change: (fn: (data: Data) => Data) => Promise<void>;
+  removeDailyPhoto: (date: string) => Promise<void>;
   attach: (date: string, file: File) => Promise<void>;
   restore: (file: File) => Promise<void>; clear: () => Promise<void>;
 };
@@ -20,13 +21,13 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
   const ref = useRef<Data>(fresh());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const dismissToast = useCallback((id: string) => setToasts(current => current.filter(item => item.id !== id)), []);
-  const notice = useCallback((message: string, undo?: () => void) => {
+  const notice = useCallback((message: string, action?: () => void, label = 'Undo') => {
     const id = crypto.randomUUID();
-    setToasts(current => [...current.slice(-2), { id, message, undo }]);
+    setToasts(current => [...current.slice(-2), { id, message, action, label }]);
     const timer = window.setTimeout(() => {
       dismissToast(id);
       toastTimers.current = toastTimers.current.filter(value => value !== timer);
-    }, undo ? 6200 : 3400);
+    }, action ? 6200 : 3400);
     toastTimers.current.push(timer);
   }, [dismissToast]);
   const enqueue = useCallback((fn: () => Promise<void>) => {
@@ -39,9 +40,12 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
     const streak = streaks(next, key());
     const award = [7, 30, 100].includes(streak.current) && !next.milestones.includes(streak.current);
     const saved = { ...next, best: streak.best, milestones: award ? [...next.milestones, streak.current] : next.milestones };
+    const removed = new Set(ref.current.tasks.flatMap(task => task.photos ?? []));
+    for (const task of saved.tasks) for (const name of task.photos ?? []) removed.delete(name);
     await write(saved);
     ref.current = saved;
     setData(saved);
+    await Promise.allSettled([...removed].map(deletePhoto));
     if (award) setCelebrate(streak.current);
   }, []);
   useEffect(() => {
@@ -71,6 +75,12 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
     catch (err) { await deletePhoto(filename); throw err; }
     if (previous) await deletePhoto(previous);
   });
+  const removeDailyPhoto = (date: string) => enqueue(async () => {
+    const previous = ref.current.days[date]?.photo;
+    if (!previous) return;
+    await commit(setDay(ref.current, date, { photo: undefined }));
+    await deletePhoto(previous);
+  });
   const restore = (file: File) => enqueue(async () => {
     const incoming = await importBackup(file);
     await replace(incoming.data, incoming.images);
@@ -85,7 +95,7 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
   });
   if (error) return <div className="boot-error">Daybook couldn’t open its local journal. Check that this browser allows local storage and reload.</div>;
   if (!data) return loading;
-  return <Context.Provider value={{ data, today, celebrate, toasts, dismissToast, notice, change, attach, restore, clear }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ data, today, celebrate, toasts, dismissToast, notice, change, attach, removeDailyPhoto, restore, clear }}>{children}</Context.Provider>;
 }
 export function useJournal() {
   const store = useContext(Context);

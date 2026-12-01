@@ -123,6 +123,11 @@ export async function exportBackup(data: Data) {
     entries['photos/' + filename] = new Uint8Array(await photo.arrayBuffer());
     manifest.days[date].photo = filename;
   }
+  for (const name of new Set(data.tasks.flatMap(task => task.photos ?? []))) {
+    const photo = await getPhoto(name);
+    if (!photo) throw new Error('A task photo is missing. The backup was not exported.');
+    entries['photos/' + name] = new Uint8Array(await photo.arrayBuffer());
+  }
   entries['daybook.json'] = strToU8(JSON.stringify(manifest));
   await saveFile('Daybook-backup.zip', zipSync(entries, { level: 0 }), 'application/zip');
 }
@@ -154,6 +159,20 @@ export async function importBackup(source: File) {
   }
   data.settings = { ...defaults, ...data.settings, lock: false, onboarded: true };
   const images: Photo[] = [];
+  const restored = new Map<string, string>();
+  for (const task of data.tasks) {
+    if (task.photos === undefined) continue;
+    if (!Array.isArray(task.photos)) throw new Error('Invalid task photos in backup.');
+    task.photos = task.photos.map(name => {
+      if (typeof name !== 'string' || !photoPath.test('photos/' + name) || !files['photos/' + name]) throw new Error('Missing task photo in backup.');
+      const prior = restored.get(name);
+      if (prior) return prior;
+      const filename = id() + '.jpg';
+      images.push({ id: filename, image: new Blob([Uint8Array.from(files['photos/' + name]).buffer], { type: 'image/jpeg' }) });
+      restored.set(name, filename);
+      return filename;
+    });
+  }
   for (const day of Object.values(data.days)) {
     if (!day.photo) continue;
     const bytes = files['photos/' + day.photo];
