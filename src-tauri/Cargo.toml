@@ -1,6 +1,6 @@
 [package]
 name = "daybook"
-version = "1.0.2"
+version = "1.0.3"
 description = "Local-first personal daily planner"
 edition = "2021"
 

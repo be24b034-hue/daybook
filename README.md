@@ -17,7 +17,7 @@ The Windows installers are unsigned. If SmartScreen appears, choose **More info 
 
 - Today, Tomorrow and Later, with natural-language quick entry, recurring tasks, drag-to-reorder, and carry-over
 - Daily goals, streaks, a photo calendar with comparison and GIF export, a Pomodoro timer, and daily review
-- Light and dark paper themes, twelve original landscape prints, and a rotating selection of short quotes on focus and consistency
+- Light and dark paper themes, twelve landscape photographs, and a rotating selection of short quotes on focus and consistency
 - Multiple photos per task, individual photo removal, task deletion, and ZIP backup for the journal and all photos
 - Windows tray quick add, startup, reminders, and frameless window with size and position persistence
 
@@ -75,7 +75,7 @@ The signed APK is `android/app/build/outputs/apk/release/app-release.apk`. Relea
 
 ## Artwork and quotations
 
-See [artwork generation](ARTWORK.md) and the [design system](DESIGN.md). Existing saved quotations retain their original identifiers.
+See [photograph credits](ARTWORK.md) and the [design system](DESIGN.md). Existing saved quotations retain their original identifiers.
 
 ![Daybook’s mobile planner](public/screens/daybook-android.webp)
 
