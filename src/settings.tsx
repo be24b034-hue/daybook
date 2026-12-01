@@ -100,7 +100,7 @@ export default function Settings({ install, installed }: { install: () => void; 
       {data.favourites.length ? <div className="saved-quotes">{data.favourites.flatMap(index => {
         const quote = quotes[index];
         return quote ? [<Card className="quote-card" key={index}><blockquote>“{quote.text}”</blockquote><cite>{quote.author} · {quote.work}{'translator' in quote ? ' · ' + quote.translator : ''}</cite>
-          <div className="dialog-actions"><a href={quote.source} target="_blank" rel="noreferrer">Source</a><Action variant="quiet" onClick={() => run(change(current => ({
+          <div className="dialog-actions">{quote.source && <a href={quote.source} target="_blank" rel="noreferrer">Source</a>}<Action variant="quiet" onClick={() => run(change(current => ({
             ...current, favourites: current.favourites.filter(item => item !== index),
           })))}>Remove</Action></div></Card>] : [];
       })}</div> : <Empty title="Words worth keeping." text="Save a daily quote to find it here again." />}

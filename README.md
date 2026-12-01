@@ -79,3 +79,7 @@ See [artwork files and prompts](ARTWORK.md) and the [design system](DESIGN.md). 
 
 ![Daybook’s mobile planner](public/screens/daybook-android.webp)
 
+
+### Artwork and full screen
+
+Drag the inside edge of the photograph to resize it. With the divider focused, use the arrow keys to adjust its width or Home and End to reach its limits. Double-click to restore the original width. The arrow on the photograph advances through that screen’s collection. Windows starts in full screen. F11 or the title-bar control switches back to a window.

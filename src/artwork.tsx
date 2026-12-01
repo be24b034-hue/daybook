@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { listArtwork, replaceArtwork, type Artwork } from './data';
 import { delta } from './model';
 import { quoteIndex, quotes } from './quotes';
+import { ArtworkDivider } from './view-controls';
+import { ChevronRight } from 'lucide-react';
 import { useReactive } from './reactive';
 
 const images = import.meta.glob('./assets/art/*/*.{webp,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -47,7 +49,11 @@ export function ArtworkPanel({ mood, date }: { mood: string; date: string }) {
   }, []);
   const localItems = useMemo(() => local.filter(item => item.mood === mood || item.mood === '*').sort((a, b) => a.id.localeCompare(b.id)), [local, mood]);
   const bundled = useMemo(() => Object.entries(images).filter(([name]) => name.includes('/' + mood + '/')).sort(([a], [b]) => a.localeCompare(b)).map(([, url]) => url), [mood]);
-  const index = Math.abs(delta(date, '2025-01-01'));
+  const rotation = mood + date;
+  const [choice, choose] = useState({ rotation, offset: 0 });
+  const offset = choice.rotation === rotation ? choice.offset : 0;
+  const count = localItems.length || bundled.length;
+  const index = offset + Math.abs(delta(date, '2025-01-01'));
   const item = localItems[index % localItems.length];
   const [preferred, setPreferred] = useState<{ id: string; url: string }>();
   useEffect(() => {
@@ -61,6 +67,8 @@ export function ArtworkPanel({ mood, date }: { mood: string; date: string }) {
   return <aside className="artwork-panel" data-mood={mood} aria-label="Daily artwork" {...reactive.events}>
     <AnimatePresence initial={false}>{image && <motion.img key={image} src={image} alt="" loading="lazy" style={reactive.points}
       initial={{ opacity: 0, filter: 'blur(3px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} />}</AnimatePresence>
+    <ArtworkDivider />
+    {count > 1 && <button className="next-art" aria-label="Next photograph" title="Next photograph" onClick={() => choose({ rotation, offset: (offset + 1) % count })}><ChevronRight size={17} /></button>}
     <div className="artwork-quote"><blockquote>“{quote.text}”</blockquote><cite>— {quote.author}</cite></div>
   </aside>;
 }

@@ -11,6 +11,7 @@ import { Action, IconAction, Mark, Modal, pageMotion, spring, swatches } from '.
 import { Launch, Onboarding } from './onboarding';
 import { Planner, ranges, type Range } from './planner';
 import { Focus, Review, TaskEditor } from './dialogs';
+import { FullscreenButton } from './view-controls';
 import { ArtworkPanel } from './artwork';
 import { QuickPopup } from './windows';
 import { useReactive } from './reactive';
@@ -183,14 +184,14 @@ function Journal() {
             ...(id === 'today' ? [<NavItem key="upcoming" Icon={CalendarRange} name="Upcoming" active={screen === 'today' && range === 'Later'} onClick={() => { pickRange('Later'); go('today'); }} />] : []),
           ])}</nav>
           <RailCalendar date={date} select={value => { pickDate(value); go('today'); }} />
-          <div className="sidebar-bottom">
+          <div className="sidebar-bottom">{!desktop() && <FullscreenButton />}
             <Action icon={Search} variant="quiet" onClick={() => setOverlay({ kind: 'palette' })}>Command palette <kbd>Ctrl K</kbd></Action>
             {!desktop() && !installed && <Action icon={ArrowDownToLine} variant="quiet" onClick={() => run(install())}>Install app</Action>}
             <button type="button" className="sidebar-profile" onClick={() => go('settings')}><span className="avatar">{data.settings.name.charAt(0).toLocaleUpperCase() || 'D'}</span><span><strong>{data.settings.name || 'My journal'}</strong><small>Stored on this device</small></span></button>
           </div>
         </aside>
         <main className={'main-area ' + (screen === 'today' ? 'today-area' : '')}>
-          <div className="mobile-brand"><button type="button" className="brand" onClick={() => { pickRange('Today'); go('today'); }}><Mark size={26} /><span>Daybook</span></button><IconAction icon={Search} label="Open command palette" onClick={() => setOverlay({ kind: 'palette' })} /></div>
+          <div className="mobile-brand"><button type="button" className="brand" onClick={() => { pickRange('Today'); go('today'); }}><Mark size={26} /><span>Daybook</span></button>{!desktop() && <FullscreenButton />}<IconAction icon={Search} label="Open command palette" onClick={() => setOverlay({ kind: 'palette' })} /></div>
           {!desktop() && <IconAction className="art-toggle" icon={PanelRight} label="Toggle artwork panel" onClick={() => run(change(current => ({ ...current, settings: { ...current.settings, artwork: !art } })))} />}
           <Suspense fallback={<div className="page-skeleton" />}>
             <AnimatePresence mode="wait">
@@ -288,7 +289,7 @@ function TitleBar({ artwork, toggle }: { artwork: boolean; toggle: () => void })
   const window = getCurrentWindow();
   return <header className="titlebar" data-tauri-drag-region onDoubleClick={event => { if (event.target === event.currentTarget) void window.toggleMaximize(); }}>
     <span><Mark size={18} />Daybook</span>
-    <div><IconAction icon={PanelRight} label="Toggle artwork panel" aria-pressed={artwork} onClick={toggle} /><IconAction icon={Minus} label="Minimize window" onClick={() => { void window.minimize(); }} />
+    <div><FullscreenButton /><IconAction icon={PanelRight} label="Toggle artwork panel" aria-pressed={artwork} onClick={toggle} /><IconAction icon={Minus} label="Minimize window" onClick={() => { void window.minimize(); }} />
       <IconAction icon={Square} label="Maximize or restore window" onClick={() => { void window.toggleMaximize(); }} />
       <IconAction icon={X} label="Close to tray" onClick={() => { void window.hide(); }} /></div>
   </header>;

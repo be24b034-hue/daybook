@@ -52,3 +52,14 @@ A pencil, clothbound diary with a ribbon bookmark, and a single dried flower on 
 
 Drop additional `.webp` or `.png` files into the appropriate mood directory before rebuilding. Files are sorted by name and selected by local date. For source artwork, use portrait 2:3 and keep the height at or below 1600 px. In the app, **Settings → Choose my own images** copies and optimizes a selected folder locally without rebuilding. Mood-named subfolders apply their images to that screen. Images in a general folder can appear on every screen.
 
+
+## Archival color photographs
+
+The additional photographs are scans from the Library of Congress FSA/OWI collection. Daybook bundles each scan locally for offline viewing.
+
+| Screen | Photograph | Photographer |
+| --- | --- | --- |
+| Today | [Gravelly Range, Montana, 1942](https://hdl.loc.gov/loc.pnp/fsac.1a35022) | Russell Lee |
+| Progress | [Road into Emmett, Idaho, 1941](https://hdl.loc.gov/loc.pnp/fsac.1a34210) | Russell Lee |
+| Insights | [Proviso rail yard at twilight, 1942](https://hdl.loc.gov/loc.pnp/fsac.1a34650) | Jack Delano |
+| Settings | [Stonington, Connecticut, 1940](https://hdl.loc.gov/loc.pnp/fsac.1a33831) | Jack Delano |
