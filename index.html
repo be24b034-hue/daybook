@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#F4F1EA">
+  <meta name="description" content="Daybook, a private planner for tasks, habits and daily progress.">
+  <link rel="icon" type="image/svg+xml" href="./daybook.svg">
+  <title>Daybook — A page for each day</title>
+</head>
+<body>
+  <header class="masthead shell">
+    <a href="./" class="brand"><img src="./daybook.svg" width="34" height="34" alt="">Daybook</a>
+    <nav aria-label="Main"><a href="#download">Download</a><a href="./app/">Open web app <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main class="shell">
+    <section class="cover">
+      <div class="cover-copy">
+        <h1>A page for<br>each day.</h1>
+        <p>A private planner for what you need to do and what you want to remember.</p>
+        <div class="download-actions">
+          <a href="#windows" class="button primary" data-platform="windows" data-asset="Daybook_Windows_x64.exe">Download for Windows <span aria-hidden="true">↓</span></a>
+          <a href="#android" class="button" data-platform="android">Get it on Android <span aria-hidden="true">↘</span></a>
+        </div>
+      </div>
+      <figure class="product">
+        <div class="laptop"><img src="./screens/daybook-windows.webp" alt="Daybook on Windows with a daily task list, paper calendar, and a photograph by the window" width="1440" height="900" fetchpriority="high"></div>
+        <div class="phone"><img src="./screens/daybook-android.webp" alt="Daybook on a phone with the daily date and checklist" width="390" height="844"></div>
+      </figure>
+    </section>
+    <section class="features" aria-label="Features">
+      <article><h2>Today and the days ahead</h2><p>Jot down a task, schedule it, or carry it over to the next page.</p></article>
+      <article><h2>Streaks</h2><p>Give your repeat habits a place on the page and see your tally grow.</p></article>
+      <article><h2>A daily photograph</h2><p>Keep one frame per day. Look back with side-by-side comparisons or a timelapse.</p></article>
+      <article><h2>Insights</h2><p>See completed tasks and focused time by week, category, and year.</p></article>
+    </section>
+    <section class="downloads" id="download" aria-label="Get Daybook">
+      <article id="windows">
+        <h2>Windows</h2>
+        <p>Native desktop app with system-tray quick add and local SQLite storage.</p>
+        <div class="download-actions"><a class="button primary" href="#release-status" data-asset="Daybook_Windows_x64.exe">Download for Windows <span aria-hidden="true">↓</span></a>
+          <a class="button" href="#release-status" data-asset="Daybook_Windows_x64.msi">MSI installer</a></div>
+        <p class="installation-note">Daybook is unsigned. If Windows SmartScreen appears, click <strong>More info → Run anyway</strong>.</p>
+      </article>
+      <article id="android">
+        <h2>Android</h2>
+        <div class="download-actions"><a class="button primary" href="#release-status" data-asset="Daybook_Android.apk">Download APK <span aria-hidden="true">↓</span></a>
+          <a class="button" href="./app/">Open web app <span aria-hidden="true">↗</span></a></div>
+        <ol class="installation-note"><li>Download and open the APK.</li><li>When Android asks, turn on <strong>Allow from this source</strong> for your browser or file manager.</li><li>Tap <strong>Install</strong> and open Daybook.</li></ol>
+        <p class="installation-note">For the web app, open Chrome’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+      </article>
+    </section>
+    <p id="release-status" role="status" hidden>The GitHub release is not connected to this build. You can still open the web app.</p>
+  </main>
+  <footer class="shell footer"><a href="./app/">Daybook</a><span class="mono">1.0.0</span><a data-github hidden>GitHub</a><span>Your data stays on your device.</span></footer>
+  <script type="module" src="/src/landing.ts"></script>
+</body>
+</html>

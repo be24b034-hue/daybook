@@ -1,0 +1,19 @@
+import { createRoot } from 'react-dom/client';
+import { Capacitor } from '@capacitor/core';
+import App from './App';
+import { desktop } from './platform';
+import './theme.css';
+import './layout.css';
+import './screens.css';
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/newsreader/wght-italic.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import './paper.css';
+
+if (!desktop() && !Capacitor.isNativePlatform() && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const worker = new URL('../sw.js', location.href);
+  const scope = new URL('./', location.href).pathname;
+  void navigator.serviceWorker.register(worker, { scope }).catch(error => console.warn('Daybook offline cache could not start.', error));
+}
+createRoot(document.getElementById('root')!).render(<App />);
+

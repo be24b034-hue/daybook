@@ -1,0 +1,49 @@
+@import '@fontsource-variable/newsreader';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@font-face{font-family:Inter;src:url('/inter.ttf') format('truetype');font-display:swap}
+:root{--paper:#F4F1EA;--ink:#1B1A17;--red:#D9381E;--line:#1B1A172E;--faint:#575348;--serif:'Newsreader Variable',Georgia,serif;--mono:'IBM Plex Mono',monospace}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink);scroll-behavior:smooth;font:16px/1.6 Inter,sans-serif}
+body{margin:0}
+body::before{content:'';position:fixed;inset:0;background:url('/paper-tooth.webp');opacity:.09;mix-blend-mode:multiply;pointer-events:none;z-index:-1}
+a{color:inherit;text-underline-offset:4px}
+a:focus-visible{outline:2px solid var(--red);outline-offset:5px}
+h1,h2{margin:0;font:400 44px/.99 var(--serif);letter-spacing:-.04em}
+p,figure,ol{margin:0}
+.shell{width:min(1264px,100% - 64px);margin-inline:auto}
+.masthead{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:17px 0 13px;gap:12px}
+.brand{font:400 31px/1 var(--serif);letter-spacing:-.04em;display:flex;align-items:center;gap:5px;text-decoration:none}
+.masthead nav,.footer{display:flex;align-items:center;gap:20px;font-size:.82rem}
+.masthead nav a:not(:hover),.footer a:not(:hover){text-decoration:none}
+.cover{display:grid;grid-template-columns:0.76fr minmax(0,1.24fr);align-items:center;gap:35px;padding:55px 0 61px;border-bottom:1px solid var(--line)}
+.cover h1{font-size:clamp(63px,8.5vw,131px);line-height:.9}
+.cover h1::first-letter{color:var(--red)}
+.cover-copy p{max-width:34ch;color:var(--faint);margin:14px 0 24px}
+.download-actions{display:flex;flex-wrap:wrap;gap:8px}
+.button{display:inline-flex;align-items:center;justify-content:space-between;gap:9px;min-height:45px;padding:6px 12px;border:1px solid var(--line);border-radius:3px;color:var(--ink);font-size:.81rem;text-decoration:none;transition:transform .18s ease-out,background .18s,border-color .18s}
+.button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.button:not(.primary):hover{border-color:var(--ink)}
+.button.primary:hover{background:#3f3b31}
+.button:active{transform:scale(.97)}
+.product{position:relative;padding:0 8% 5% 0}
+.laptop{border:clamp(4px,.65vw,9px) solid var(--ink);border-radius:7px;background:var(--ink)}
+.laptop img,.phone img{display:block;width:100%;height:auto}
+.phone{position:absolute;right:0;bottom:0;width:24%;border:clamp(3px,.5vw,7px) solid var(--ink);border-radius:10px;overflow:hidden;background:var(--ink)}
+.features{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:28px 0 38px;border-bottom:1px solid var(--line)}
+.features h2{font-size:25px;margin-bottom:7px}
+.features p,.downloads p,.installation-note{color:var(--faint);font-size:.84rem;line-height:1.55}
+.downloads{display:grid;grid-template-columns:1fr 1fr;gap:25px;padding:34px 0 35px;border-bottom:1px solid var(--line)}
+.downloads article{display:grid;gap:10px;align-content:start;scroll-margin:22px}
+.downloads article+article{border-left:1px solid var(--line);padding-left:25px}
+.downloads h2{font-size:39px}
+.installation-note{max-width:49ch;padding-top:2px}
+ol.installation-note{padding-left:20px}
+#release-status{color:var(--faint);padding:12px 0;border-bottom:1px solid var(--line)}
+.footer{padding:16px 0 21px;color:var(--faint);flex-wrap:wrap}
+.footer span:last-child{margin-left:auto}
+.mono{font-family:var(--mono)}
+[hidden]{display:none!important}
+@media(max-width:850px){.cover{grid-template-columns:1fr 1.12fr;gap:18px;padding:35px 0 37px}.features{grid-template-columns:1fr 1fr}}
+@media(max-width:630px){.shell{width:calc(100% - 34px)}.cover,.downloads{grid-template-columns:1fr;gap:21px}.cover h1{font-size:73px}.cover p{margin:9px 0 13px}.masthead nav{gap:9px;font-size:.73rem}.masthead .brand{font-size:26px}.downloads article+article{border-left:0;padding:15px 0 0;border-top:1px solid var(--line)}.features{gap:15px}.features h2{font-size:21px}.footer span:last-child{margin-left:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button{transition:none}.button:active{transform:none}}
+

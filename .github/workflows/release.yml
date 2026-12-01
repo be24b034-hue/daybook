@@ -1,0 +1,130 @@
+name: Build release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  VITE_GITHUB_REPOSITORY: ${{ github.repository }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: npm ci
+      - run: npm run tauri build -- --ci
+      - name: Stage Windows installers
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          $configured = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($version -ne $configured) { throw "Release tag $version does not match Tauri version $configured." }
+          New-Item -Type Directory -Force artifacts | Out-Null
+          $exe = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*x64-setup.exe' | Select-Object -First 1
+          $msi = Get-ChildItem src-tauri/target/release/bundle/msi -Filter '*x64*.msi' | Select-Object -First 1
+          Copy-Item -LiteralPath $exe.FullName -Destination "artifacts/Daybook_${version}_x64-setup.exe"
+          Copy-Item -LiteralPath $msi.FullName -Destination "artifacts/Daybook_${version}_x64.msi"
+          Copy-Item -LiteralPath $exe.FullName -Destination artifacts/Daybook_Windows_x64.exe
+          Copy-Item -LiteralPath $msi.FullName -Destination artifacts/Daybook_Windows_x64.msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daybook-windows
+          path: artifacts/
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build signed Android APK
+        shell: bash
+        env:
+          DAYBOOK_ANDROID_KEYSTORE_BASE64: ${{ secrets.DAYBOOK_ANDROID_KEYSTORE_BASE64 }}
+          DAYBOOK_ANDROID_STORE_PASSWORD: ${{ secrets.DAYBOOK_ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$DAYBOOK_ANDROID_KEYSTORE_BASE64" && test -n "$DAYBOOK_ANDROID_STORE_PASSWORD"
+          export DAYBOOK_ANDROID_KEYSTORE="$RUNNER_TEMP/daybook-release.p12"
+          printf '%s' "$DAYBOOK_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$DAYBOOK_ANDROID_KEYSTORE"
+          version="${RELEASE_TAG#v}"
+          if ! grep -Fq "versionName \"$version\"" android/app/build.gradle; then
+            echo "Release tag $version does not match Android version." >&2
+            exit 1
+          fi
+          (cd android && bash ./gradlew --no-daemon :app:assembleRelease)
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          mkdir -p artifacts
+          cp "$apk" "artifacts/daybook-$version.apk"
+          cp "$apk" artifacts/Daybook_Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daybook-android
+          path: artifacts/
+          if-no-files-found: error
+  publish:
+    runs-on: ubuntu-latest
+    needs: [windows, android]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: daybook-*
+          path: artifacts
+          merge-multiple: true
+      - name: Attach installers to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            for artifact in artifacts/*; do
+              name="$(basename "$artifact")"
+              if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq "$name"; then
+                gh release upload "$RELEASE_TAG" "$artifact"
+              fi
+            done
+          elif [ "$version" = "1.0.0" ]; then
+            gh release create "$RELEASE_TAG" artifacts/* --verify-tag --title "Daybook 1.0" --notes-file RELEASE.md --latest
+          else
+            gh release create "$RELEASE_TAG" artifacts/* --verify-tag --title "Daybook $version" --generate-notes --latest
+          fi
+
