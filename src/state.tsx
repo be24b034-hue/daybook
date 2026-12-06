@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { deletePhoto, importBackup, preparePhoto, putPhoto, read, replace, write } from './data';
 import { fresh, key, setDay, streaks, taskPhotoNames, type Data } from './model';
 
+export const journalDraftKey = 'daybook-journal-drafts';
+
 type Toast = { id: string; message: string; action?: () => void; label: string };
 type Store = {
   data: Data; today: string; celebrate: number; toasts: Toast[]; dismissToast: (id: string) => void; notice: (message: string, action?: () => void, label?: string) => void;
@@ -114,17 +116,23 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
     await replace(incoming.data, incoming.images);
     ref.current = incoming.data;
     setData(incoming.data);
+    clearJournalDrafts();
   });
   const clear = () => enqueue(async () => {
     const value = { ...fresh(), settings: { ...ref.current.settings, morning: '', evening: '', photoReminder: '' } };
     await replace(value, []);
     ref.current = value;
     setData(value);
+    clearJournalDrafts();
   });
   if (error) return <div className="boot-error">Daybook couldn’t open its local journal. Check that this browser allows local storage and reload.</div>;
   if (!data) return loading;
   return <Context.Provider value={{ data, today, celebrate, toasts, dismissToast, notice, change, attach, removeDailyPhoto, addTaskPhotos, removeTaskPhoto, restore, clear }}>{children}</Context.Provider>;
 }
+function clearJournalDrafts() {
+  try { localStorage.removeItem(journalDraftKey); } catch { /* Storage may be disabled. */ }
+}
+
 export function useJournal() {
   const store = useContext(Context);
   if (!store) throw new Error('Journal provider missing');

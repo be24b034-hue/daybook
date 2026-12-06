@@ -19,6 +19,7 @@ export function Planner({ taskProgress, openJournal, added, messages, range, set
 }) {
   const { data, today, change, notice } = useJournal(), run = useAction();
   const [weekOverride, setWeekOverride] = useState<string>();
+  const [adding, setAdding] = useState(false);
   const [entry, setEntry] = useState(''), [horizon, setHorizon] = useState(30);
   const photoMotion = useReactive(0, 2.6);
   useEffect(() => setWeekOverride(undefined), [date, data.settings.weekStart]);
@@ -35,11 +36,13 @@ export function Planner({ taskProgress, openJournal, added, messages, range, set
   const draft = (): Task => ({ ...parsed, id: id(), priority: false, remind: false });
   const add = (event: FormEvent) => {
     event.preventDefault();
-    if (!parsed.title) return;
+    if (!parsed.title || adding) return;
     const task = draft();
+    const submitted = entry;
+    setAdding(true);
     run(change(current => ({ ...current, tasks: [...current.tasks, task] })).then(() => {
-      tap(); setEntry(''); added(task.start);
-    }));
+      tap(); setEntry(current => current === submitted ? '' : current); added(task.start);
+    }).finally(() => setAdding(false)));
   };
   const upcomingDays = upcoming ? Array.from({ length: horizon }, (_, i) => offset(today, i + 2)).filter(day => tasksOn(data, day).length) : [];
   const photo = data.days[date]?.photo;
@@ -91,8 +94,9 @@ export function Planner({ taskProgress, openJournal, added, messages, range, set
         <motion.form layout className="quick-add" onSubmit={add}>
           <Plus size={18} /><input aria-label="Quick add a task" placeholder={isToday || upcoming ? quickTitle + '…' : 'Add a task to ' + pretty(date, { weekday: 'long' }) + '…'} value={entry} onChange={event => setEntry(event.target.value)} maxLength={180} />
           <IconAction icon={SlidersHorizontal} label="Task details" onClick={() => edit(draft(), parsed.start, false)} />
-          <IconAction icon={ArrowRight} type="submit" label="Add typed task" disabled={!entry.trim()} />
+          <IconAction icon={ArrowRight} type="submit" label="Add typed task" disabled={adding || !parsed.title} />
         </motion.form>
+        {parsed.title && (parsed.start !== date || parsed.time) && <p className="entry-destination">Adds to {pretty(parsed.start, { weekday: 'short', month: 'short', day: 'numeric' })}{parsed.time && ' · ' + parsed.time}</p>}
         {messages}
         {upcoming ? upcomingDays.length ? <div className="upcoming-list">{upcomingDays.map(day => <section key={day}>
           <h3>{pretty(day, { weekday: 'long', month: 'short', day: 'numeric' })}</h3><Tasks date={day} edit={edit} focus={focus} taskProgress={taskProgress} /></section>)}</div> :

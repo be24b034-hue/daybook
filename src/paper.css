@@ -323,3 +323,16 @@ button:not(:disabled):not(.action):not(.reactive-nav):not(.mobile-add):active{sc
 
 .today-area .week-strip,.today-area .task-item,.today-area .done-section,.today-area .page-epigraph{border:0}
 .today-area .segments .segment-indicator{border:0;background:var(--hover)}
+
+.entry-destination{font:11px/1.5 var(--mono);color:var(--muted);margin:5px 0}
+.journal-heading>div,.photo-view-controls{display:flex;align-items:center;justify-content:center;gap:6px}
+.journal-index .field{margin-bottom:8px}
+.journal-index button small{margin-left:auto;color:var(--muted)}
+.progress-note-editor{margin:10px 0 18px}
+.progress-note-editor summary{cursor:pointer;font-size:.82rem}
+.progress-note-editor form{display:grid;gap:6px;justify-items:start;margin-top:8px}
+.progress-note-editor label{width:100%}
+.progress-note-editor textarea{width:100%;padding:8px;background:var(--hover);color:inherit;border:1px solid var(--line);resize:vertical}
+.task-photo-timeline h4{display:flex;align-items:baseline;gap:10px}
+.task-photo-timeline h4 small,.photo-view-controls span{font:10px var(--mono);color:var(--muted)}
+.timeline-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0;font-size:.85rem}

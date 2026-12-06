@@ -148,12 +148,14 @@ export async function importBackup(source: File) {
   if (!files['daybook.json']) throw new Error('Choose a Daybook backup ZIP.');
   const data = JSON.parse(strFromU8(files['daybook.json'])) as Data;
   if (!data || data.version !== 1 || !record(data.settings) || !record(data.days) ||
-      !Array.isArray(data.tasks) || data.tasks.some(task => !task || !strings(task.id) || !strings(task.title) || !validDay(task.start)) ||
+      !Array.isArray(data.tasks) || data.tasks.some(task => !task || !strings(task.id) || !strings(task.title) || !validDay(task.start) ||
+        (task.progressNotes !== undefined && (!record(task.progressNotes) || Object.entries(task.progressNotes)
+          .some(([date, note]) => !validDay(date) || typeof note !== 'string' || note.length > 4000)))) ||
       !Array.isArray(data.categories) || data.categories.some(cat => !cat || !strings(cat.id) || !strings(cat.name) || !finite(cat.color)) ||
       !Array.isArray(data.favourites) || !data.favourites.every(finite) || !Array.isArray(data.sessions) ||
       data.sessions.some(session => !session || !validDay(session.date) || !finite(session.minutes)) ||
       !Array.isArray(data.milestones) || !finite(data.best) ||
-      Object.entries(data.days).some(([date, day]) => !validDay(date) || !day || !record(day.items) ||
+      Object.entries(data.days).some(([date, day]) => !validDay(date) || !day || !record(day.items) || (day.journal !== undefined && (typeof day.journal !== 'string' || day.journal.length > 20000)) ||
         (day.photo && (!photoPath.test('photos/' + day.photo) || !files['photos/' + day.photo])))) {
     throw new Error('The backup is incomplete or uses an unsupported format.');
   }

@@ -55,7 +55,6 @@ export default function App() {
 function Journal() {
   const { data, today, change, attach, toasts, dismissToast, celebrate, notice } = useJournal(), run = useAction();
   const [photoDate, setPhotoDate] = useState<string>();
-  const journalDrafts = useRef(new Map<string, string>());
   const upload = useRef<HTMLInputElement>(null);
   const [screen, setScreen] = useState<Screen>(currentScreen), [range, setRange] = useState<Range>('Today'), [chosen, setChosen] = useState<string>();
   const [overlay, setOverlay] = useState<Overlay>(), [installPrompt, setInstallPrompt] = useState<InstallPrompt>(), [installed, setInstalled] = useState(standalone);
@@ -182,7 +181,7 @@ function Journal() {
   const editTask = (task: Task, date: string, existing: boolean) => setOverlay({ kind: 'task', task, date, existing });
   const saveTask = async (item: Task) => {
     if (overlay?.kind !== 'task') return;
-    await change(current => overlay.existing ? revise(current, { ...item, progressPhotos: current.tasks.find(task => task.id === item.id)?.progressPhotos }, overlay.date) : { ...current, tasks: [...current.tasks, item] });
+    await change(current => overlay.existing ? revise(current, { ...item, progressPhotos: current.tasks.find(task => task.id === item.id)?.progressPhotos, progressNotes: current.tasks.find(task => task.id === item.id)?.progressNotes }, overlay.date) : { ...current, tasks: [...current.tasks, item] });
     close();
     if (overlay.existing) notice('Task updated.'); else added(item.start);
   };
@@ -221,7 +220,7 @@ function Journal() {
           <Suspense fallback={<div className="page-skeleton" />}>
             <AnimatePresence mode="wait">
               {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner taskProgress={(task, date) => setOverlay({ kind: 'task-progress', task, date })} openJournal={() => go('journal')} messages={messages} added={added} range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => { setPhotoDate(date); go('progress'); }} /></motion.div>}
-              {screen === 'journal' && <motion.div key="journal" {...pageMotion}><JournalPage initialDate={date} drafts={journalDrafts.current} /></motion.div>}
+              {screen === 'journal' && <motion.div key="journal" {...pageMotion}><JournalPage initialDate={date} /></motion.div>}
               {screen === 'progress' && <Progress key="progress" initialPhoto={photoDate} taskProgress={task => setOverlay({ kind: 'task-progress', task, date: today })} />}
               {screen === 'insights' && <Insights key="insights" />}
               {screen === 'settings' && <Settings key="settings" install={() => run(install())} installed={installed} />}

@@ -1,6 +1,6 @@
 export type DayKey = string;
 export type Repeat = { kind: 'daily' | 'weekdays' | 'days' | 'interval' | 'weekly' | 'monthly'; days?: number[]; interval?: number };
-export type Task = { photos?: string[]; progressPhotos?: Record<DayKey, string[]>; id: string; title: string; start: DayKey; time?: string; category?: string; priority: boolean; repeat?: Repeat; remind: boolean; series?: string; effective?: DayKey; archived?: DayKey };
+export type Task = { progressNotes?: Record<DayKey, string>; photos?: string[]; progressPhotos?: Record<DayKey, string[]>; id: string; title: string; start: DayKey; time?: string; category?: string; priority: boolean; repeat?: Repeat; remind: boolean; series?: string; effective?: DayKey; archived?: DayKey };
 export const taskPhotoNames = (task: Task) => [...(task.photos ?? []), ...Object.values(task.progressPhotos ?? {}).flat()];
 export const taskSeries = (task: Task) => task.series ?? task.id;
 export type Occurrence = { done?: boolean; hidden?: boolean; rank?: number };
@@ -136,7 +136,7 @@ export function parseEntry(text: string, today: DayKey, date: DayKey): Partial<T
 }
 export function move(data: Data, task: Task, from: DayKey, to: DayKey) {
   if (from === to) return data;
-  const copy = { ...task, id: id(), start: to, repeat: undefined, photos: undefined, progressPhotos: undefined, series: taskSeries(task), effective: undefined, archived: undefined };
+  const copy = { ...task, id: id(), start: to, repeat: undefined, photos: undefined, progressPhotos: undefined, progressNotes: undefined, series: taskSeries(task), effective: undefined, archived: undefined };
   return { ...setItem(data, from, task.id, { hidden: true }), tasks: [...data.tasks, copy] };
 }
 export function revise(data: Data, draft: Task, day: DayKey) {
@@ -149,7 +149,7 @@ export function revise(data: Data, draft: Task, day: DayKey) {
     return item ? setItem(next, draft.start, draft.id, { done: item.done }) : next;
   }
   const revision = {
-    ...draft, id: id(), series: taskSeries(existing), progressPhotos: undefined,
+    ...draft, id: id(), series: taskSeries(existing), progressPhotos: undefined, progressNotes: undefined,
     start: draft.repeat ? draft.start : draft.start === existing.start ? day : draft.start,
     effective: day, archived: existing.archived,
   };

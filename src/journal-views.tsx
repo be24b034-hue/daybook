@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight } from 'lucide-react';
-import { done, offset, pretty, setDay, taskSeries, type Task } from './model';
-import { useAction, useJournal } from './state';
+import { done, offset, pretty, setDay, taskSeries, validDay, type Task } from './model';
+import { journalDraftKey, useAction, useJournal } from './state';
 import { Action, IconAction, Modal, Photo } from './ui';
 
 export function TaskProgress({ task, initialDate, onClose }: { task: Task; initialDate: string; onClose: () => void }) {
-  const { data, today, addTaskPhotos, removeTaskPhoto } = useJournal(), run = useAction();
+  const { data, today, change, notice, addTaskPhotos, removeTaskPhoto } = useJournal(), run = useAction();
   const [date, setDate] = useState(initialDate > today ? today : initialDate);
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState<string>();
   const [confirmed, setConfirmed] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
   const linked = data.tasks.filter(item => taskSeries(item) === taskSeries(task));
+  const notes = new Map(linked.flatMap(item => Object.entries(item.progressNotes ?? {})));
   const days = new Map<string, { taskId: string; name: string; date?: string }[]>();
   const addDay = (day: string, taskId: string, names: string[], dated?: string) => {
     days.set(day, [...(days.get(day) ?? []), ...names.map(name => ({ taskId, name, date: dated }))]);
@@ -20,7 +21,25 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
     if (item.photos?.length) addDay(item.start, item.id, item.photos);
     for (const [day, names] of Object.entries(item.progressPhotos ?? {})) addDay(day, item.id, names, day);
   }
-  const checked = Object.keys(data.days).filter(day => linked.some(item => done(data, day, item.id))).length;
+  const completed = new Set(Object.keys(data.days).filter(day => linked.some(item => done(data, day, item.id))));
+  const timeline = [...new Set([...days.keys(), ...notes.keys(), ...completed])].sort((a, b) => b.localeCompare(a));
+  const photos = timeline.flatMap(day => days.get(day) ?? []);
+  const activePhoto = photos.findIndex(photo => photo.name === opened);
+  const canLog = validDay(date) && date <= today;
+
+  async function saveNote(value: string) {
+    await change(current => ({
+      ...current, tasks: current.tasks.map(item => {
+        if (taskSeries(item) !== taskSeries(task)) return item;
+        if (item.id !== task.id && !item.progressNotes?.[date]) return item;
+        const progressNotes = { ...item.progressNotes };
+        delete progressNotes[date];
+        if (item.id === task.id && value) progressNotes[date] = value;
+        return { ...item, progressNotes };
+      }),
+    }));
+    notice(value ? 'Progress note saved.' : 'Progress note removed.');
+  }
 
   async function upload(files: File[]) {
     setBusy(true);
@@ -30,22 +49,32 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
 
   return <Modal title="Task progress" onClose={() => { if (!busy) onClose(); }} className="task-progress-dialog">
     <h3>{task.title}</h3>
-    <p className="muted">{days.size} {days.size === 1 ? 'photo day' : 'photo days'} · {checked} {checked === 1 ? 'day completed' : 'days completed'}</p>
+    <p className="muted">{days.size} {days.size === 1 ? 'photo day' : 'photo days'} · {completed.size} {completed.size === 1 ? 'day completed' : 'days completed'}</p>
     <div className="progress-upload">
       <label className="field"><span>Photo date</span><input type="date" value={date} max={today} onChange={event => setDate(event.target.value)} /></label>
-      <Action variant="primary" icon={Camera} onClick={() => input.current?.click()} disabled={busy || !date || date > today}>{busy ? 'Saving photos…' : 'Add progress photos'}</Action>
+      <Action variant="primary" icon={Camera} onClick={() => input.current?.click()} disabled={busy || !canLog}>{busy ? 'Saving photos…' : 'Add progress photos'}</Action>
       <input ref={input} hidden aria-label="Choose progress photos" type="file" accept="image/*" multiple onChange={event => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = '';
-        if (files.length) run(upload(files));
+        if (files.length && canLog) run(upload(files));
       }} />
     </div>
-    {opened && <figure className="progress-viewer"><Photo name={opened} alt="Selected progress photo" /><Action onClick={() => setOpened(undefined)}>Close photo</Action></figure>}
-    {!days.size && <p className="muted">Add photos as you work to build a timeline for this task.</p>}
+    {canLog && <ProgressNote key={date} initial={notes.get(date) ?? ''} save={saveNote} />}
+    {activePhoto >= 0 && <figure className="progress-viewer">
+      <Photo name={opened} alt="Selected progress photo" />
+      <div className="photo-view-controls">
+        <IconAction icon={ChevronLeft} label="Previous progress photo" disabled={activePhoto === 0} onClick={() => setOpened(photos[activePhoto - 1].name)} />
+        <span>{activePhoto + 1} of {photos.length}</span>
+        <IconAction icon={ChevronRight} label="Next progress photo" disabled={activePhoto === photos.length - 1} onClick={() => setOpened(photos[activePhoto + 1].name)} />
+        <Action onClick={() => setOpened(undefined)}>Close photo</Action>
+      </div>
+    </figure>}
+    {!timeline.length && <p className="muted">Photos, notes, and completed days will appear here.</p>}
     <div className="task-photo-timeline">
-      {[...days.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([day, photos]) => <section key={day}>
-        <h4>{pretty(day, { dateStyle: 'long' })}</h4>
-        <ul>{photos.map(({ taskId, name, date }, index) => {
+      {timeline.map(day => <section key={day}>
+        <h4>{pretty(day, { dateStyle: 'long' })}{completed.has(day) && <small>Completed</small>}</h4>
+        {notes.get(day) && <p className="timeline-note">{notes.get(day)}</p>}
+        {Boolean(days.get(day)?.length) && <ul>{days.get(day)?.map(({ taskId, name, date }, index) => {
           const photoKey = taskId + '/' + name;
           return <li key={photoKey}>
             <button type="button" aria-label={'View photo ' + (index + 1) + ' from ' + pretty(day, { dateStyle: 'long' })} onClick={() => setOpened(name)}><Photo name={name} alt="" /></button>
@@ -54,32 +83,71 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
               <button type="button" onClick={() => setConfirmed(undefined)}>Keep</button>
             </div> : <button className="photo-remove" type="button" aria-label={'Remove progress photo ' + (index + 1)} onClick={() => setConfirmed(photoKey)}>Remove</button>}
           </li>;
-        })}</ul>
+        })}</ul>}
       </section>)}
     </div>
   </Modal>;
 }
 
-export function JournalPage({ initialDate, drafts }: { initialDate: string; drafts: Map<string, string> }) {
+function ProgressNote({ initial, save }: { initial: string; save: (value: string) => Promise<void> }) {
+  const [note, setNote] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const run = useAction();
+  return <details className="progress-note-editor">
+    <summary>{initial ? 'Edit progress note' : 'Add a progress note'}</summary>
+    <form onSubmit={event => {
+      event.preventDefault();
+      setBusy(true);
+      const value = note.trim();
+      run(save(value).then(() => setNote(value)).finally(() => setBusy(false)));
+    }}>
+      <label className="field"><span>Progress note</span><textarea value={note} rows={3} maxLength={4000} disabled={busy}
+        placeholder="What changed? What will you try next?" onChange={event => setNote(event.target.value)} /></label>
+      <Action type="submit" disabled={busy || note.trim() === initial}>Save progress note</Action>
+    </form>
+  </details>;
+}
+
+function readJournalDrafts(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(journalDraftKey) ?? '{}') ?? {}; }
+  catch { return {}; }
+}
+
+export function JournalPage({ initialDate }: { initialDate: string }) {
   const { today, data } = useJournal();
   const [date, setDate] = useState(initialDate > today ? today : initialDate);
-  const [, refresh] = useState(0);
-  const dirty = drafts.has(date);
+  const [drafts, setDrafts] = useState(readJournalDrafts);
+  const [query, setQuery] = useState('');
+  const [draftError, setDraftError] = useState(false);
   const updateDraft = (value?: string) => {
-    if (value === undefined) drafts.delete(date);
-    else drafts.set(date, value);
-    refresh(version => version + 1);
+    const next = { ...drafts };
+    if (value === undefined) delete next[date];
+    else next[date] = value;
+    setDrafts(next);
+    try { localStorage.setItem(journalDraftKey, JSON.stringify(next)); setDraftError(false); }
+    catch { setDraftError(true); }
   };
-  const entries = Object.entries(data.days).filter(([, day]) => day.journal?.trim()).sort(([a], [b]) => b.localeCompare(a));
+  const entries = [...new Set([...Object.keys(drafts), ...Object.keys(data.days).filter(day => data.days[day].journal?.trim())])]
+    .sort((a, b) => b.localeCompare(a));
+  const matching = entries.filter(day => {
+    const needle = query.trim().toLocaleLowerCase();
+    return [day, drafts[day], data.days[day]?.journal].some(value => value?.toLocaleLowerCase().includes(needle));
+  });
   return <section className="journal-page">
     <header className="journal-heading"><h1>Journal</h1><div>
-      <IconAction icon={ChevronLeft} label="Previous journal day" disabled={dirty} onClick={() => setDate(offset(date, -1))} />
-      <IconAction icon={ChevronRight} label="Next journal day" disabled={dirty || date === today} onClick={() => setDate(offset(date, 1))} />
+      {date !== today && <Action variant="quiet" onClick={() => setDate(today)}>Today</Action>}
+      <IconAction icon={ChevronLeft} label="Previous journal day" onClick={() => setDate(offset(date, -1))} />
+      <IconAction icon={ChevronRight} label="Next journal day" disabled={date === today} onClick={() => setDate(offset(date, 1))} />
     </div></header>
-    <JournalEntry key={date} date={date} draft={drafts.get(date)} onDraft={updateDraft} />
-    {entries.length > 0 && <section className="journal-index"><h2>Past entries</h2>
-      {entries.map(([day, entry]) => <button type="button" key={day} disabled={dirty} aria-current={day === date ? 'date' : undefined} onClick={() => setDate(day)}>
-        <time dateTime={day}>{pretty(day, { dateStyle: 'medium' })}</time><span>{entry.journal?.trim().split('\n')[0]}</span>
+    <JournalEntry key={date} date={date} draft={drafts[date]} onDraft={updateDraft} />
+    {draftError && <p role="status">Draft storage is full or unavailable. Use Save entry before leaving.</p>}
+    {entries.length > 0 && <section className="journal-index"><h2>Entries</h2>
+      <label className="field"><span>Search journal</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      {!matching.length && <p className="muted">No entries match your search.</p>}
+      {matching.map(day => <button type="button" key={day} aria-current={day === date ? 'date' : undefined} onClick={() => setDate(day)}>
+        <time dateTime={day}>{pretty(day, { dateStyle: 'medium' })}</time>
+        <span>{(drafts[day] ?? data.days[day]?.journal)?.trim().split('\n')[0] || 'Untitled entry'}</span>
+        {drafts[day] !== undefined && <small>Draft</small>}
       </button>)}
     </section>}
   </section>;

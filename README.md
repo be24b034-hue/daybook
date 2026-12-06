@@ -18,8 +18,8 @@ The Windows installers are unsigned. If SmartScreen appears, choose **More info 
 - Today, Tomorrow and Later, with natural-language quick entry, recurring tasks, drag-to-reorder, and carry-over
 - Daily goals, streaks, a photo calendar with comparison and GIF export, a Pomodoro timer, and daily review
 - Light and dark paper themes, twelve landscape photographs, and a rotating selection of short quotes on focus and consistency
-- Dated task photo timelines with multiple photos per day, individual photo removal, and search by task
-- A private daily journal with past entries and ZIP backup for the journal and all photos
+- Task timelines with dated notes, completion history, and multiple photos per day
+- A private daily journal with searchable entries, local drafts, and ZIP backup for entries, task history, and photos
 - Windows tray quick add, startup, reminders, and frameless window with size and position persistence
 
 On Windows, **Ctrl+Shift+Space** opens quick add and **Ctrl+K** opens the command palette. **Ctrl+N** opens the full task editor. **Ctrl+1/2/3** change planner ranges. Use **← / →** to turn pages, **Space** to check the focused task, **Ctrl+P** to choose a photo, and **Ctrl+\** to toggle artwork.

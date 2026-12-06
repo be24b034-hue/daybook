@@ -13,8 +13,26 @@ export default function Progress({ initialPhoto, taskProgress }: { initialPhoto?
   const { data, today } = useJournal(), run = useAction();
   const [tab, setTab] = useState<'tasks' | 'days'>(initialPhoto ? 'days' : 'tasks');
   const [query, setQuery] = useState('');
-  const tracked = [...new Map(data.tasks.map(task => [taskSeries(task), task])).values()]
-    .filter(task => task.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const histories = useMemo(() => {
+    const groups = new Map<string, { task: Task; latest: string }>();
+    const completionDates = new Map<string, string>();
+    for (const [date, day] of Object.entries(data.days)) {
+      for (const [taskId, occurrence] of Object.entries(day.items)) {
+        if (occurrence.done && date > (completionDates.get(taskId) ?? '')) completionDates.set(taskId, date);
+      }
+    }
+    for (const task of data.tasks) {
+      const group = taskSeries(task);
+      const dates = [
+        groups.get(group)?.latest ?? '', completionDates.get(task.id) ?? '',
+        ...Object.keys(task.progressPhotos ?? {}), ...Object.keys(task.progressNotes ?? {}),
+      ];
+      if (task.photos?.length) dates.push(task.start);
+      groups.set(group, { task, latest: dates.reduce((last, date) => date > last ? date : last, '') });
+    }
+    return [...groups.values()].sort((a, b) => b.latest.localeCompare(a.latest) || a.task.title.localeCompare(b.task.title));
+  }, [data.tasks, data.days]);
+  const tracked = histories.filter(({ task }) => task.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const [month, setMonth] = useState((initialPhoto ?? today).slice(0, 7) + '-01');
   const [mode, setMode] = useState<'viewer' | 'compare' | 'timelapse' | undefined>(initialPhoto ? 'viewer' : undefined);
   const [index, setIndex] = useState(() => Math.max(0, Object.keys(data.days).filter(day => data.days[day].photo).sort().indexOf(initialPhoto ?? ''))), [selection, setSelection] = useState<string[]>([]), [selecting, setSelecting] = useState(false);
@@ -51,8 +69,8 @@ export default function Progress({ initialPhoto, taskProgress }: { initialPhoto?
     </div>
     {tab === 'tasks' && <section className="progress-task-list" aria-label="Task histories">
       <label className="field"><span>Find a task</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search task titles" /></label>
-      {tracked.length ? tracked.map(task => <button key={task.id} type="button" onClick={() => taskProgress(task)}>
-        <span>{task.title}</span><span className="muted">View progress</span>
+      {tracked.length ? tracked.map(({ task, latest }) => <button key={task.id} type="button" aria-label={'View progress for ' + task.title} onClick={() => taskProgress(task)}>
+        <span>{task.title}</span><span className="muted">{latest ? pretty(latest, { month: 'short', day: 'numeric' }) : 'View progress'}</span>
       </button>) : <p className="muted">{data.tasks.length ? 'No matching tasks.' : 'Add a task to start tracking it here.'}</p>}
     </section>}
     {tab === 'days' && <div className="progress-layout">
