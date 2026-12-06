@@ -336,3 +336,15 @@ button:not(:disabled):not(.action):not(.reactive-nav):not(.mobile-add):active{sc
 .task-photo-timeline h4{display:flex;align-items:baseline;gap:10px}
 .task-photo-timeline h4 small,.photo-view-controls span{font:10px var(--mono);color:var(--muted)}
 .timeline-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0;font-size:.85rem}
+
+.daily-focus{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:13px 14px;margin:8px 0 12px;background:var(--hover);border-radius:5px}
+.daily-focus-lead{display:flex;align-items:baseline;gap:9px;min-width:0}
+.daily-focus-lead svg{align-self:flex-start;flex-shrink:0;margin-top:3px}
+.daily-focus-lead h2{font:23px/1.1 var(--serif)}
+.daily-focus-lead p{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere;margin-top:4px}
+.daily-focus-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.daily-focus-actions .action{min-height:34px}
+.daily-focus-choices{display:grid;flex-basis:100%;gap:2px}
+.daily-focus-choices button{padding:8px;min-height:36px;text-align:left;overflow-wrap:anywhere}
+.daily-focus-choices button:hover,.daily-focus-choices button[aria-pressed=true]{background:var(--canvas)}
+@media(max-width:410px){.daily-focus{padding:10px}.daily-focus-lead h2{font-size:21px}}

@@ -6,6 +6,7 @@ import { useAction, useJournal } from './state';
 import { tap } from './platform';
 import { Action, Card, DateArrows, Empty, EmptyArt, Flame, IconAction, NumberUp, Photo, PhotoActions, Ring, categoryColors, spring } from './ui';
 import { MonthTally } from './diary-details';
+import { DailyFocus } from './daily-focus';
 import { paperTick, useReactive } from './reactive';
 
 export type Range = 'Today' | 'Tomorrow' | 'Later';
@@ -98,6 +99,7 @@ export function Planner({ taskProgress, openJournal, added, messages, range, set
         </motion.form>
         {parsed.title && (parsed.start !== date || parsed.time) && <p className="entry-destination">Adds to {pretty(parsed.start, { weekday: 'short', month: 'short', day: 'numeric' })}{parsed.time && ' · ' + parsed.time}</p>}
         {messages}
+        {isToday && <DailyFocus key={date} date={date} tasks={tasksOn(data, date)} start={focus} review={() => review(date)} />}
         {upcoming ? upcomingDays.length ? <div className="upcoming-list">{upcomingDays.map(day => <section key={day}>
           <h3>{pretty(day, { weekday: 'long', month: 'short', day: 'numeric' })}</h3><Tasks date={day} edit={edit} focus={focus} taskProgress={taskProgress} /></section>)}</div> :
           <Empty title="Open days ahead." text="Future tasks and habits will appear here by date." /> : <Tasks date={date} edit={edit} focus={focus} taskProgress={taskProgress} />}
@@ -149,7 +151,7 @@ function Tasks({ date, edit, focus, taskProgress }: { date: string; edit: EditTa
     copy.splice(next, 0, ...copy.splice(start, 1));
     reorder(copy); persist();
   };
-  if (!order.length) return <Empty title="Nothing planned." text="Enjoy the quiet, or add something worth doing." />;
+  if (!order.length) return <Empty title="A fresh page." text="Add the first thing you want to get done." />;
   const groups = [order.filter(task => !done(data, date, task.id)), order.filter(task => done(data, date, task.id))];
   return <LayoutGroup id={'diary-' + date}>{groups.map((items, group) => Boolean(items.length) &&
     <section key={group} className={group ? 'done-section' : ''}>

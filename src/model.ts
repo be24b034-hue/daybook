@@ -4,7 +4,7 @@ export type Task = { progressNotes?: Record<DayKey, string>; photos?: string[]; 
 export const taskPhotoNames = (task: Task) => [...(task.photos ?? []), ...Object.values(task.progressPhotos ?? {}).flat()];
 export const taskSeries = (task: Task) => task.series ?? task.id;
 export type Occurrence = { done?: boolean; hidden?: boolean; rank?: number };
-export type Day = { items: Record<string, Occurrence>; photo?: string; note?: string; journal?: string; mood?: number };
+export type Day = { focusTask?: string; items: Record<string, Occurrence>; photo?: string; note?: string; journal?: string; mood?: number };
 export type Category = { id: string; name: string; color: number };
 export type Settings = {
   name: string; goal: number; onboarded: boolean; theme: 'system' | 'light' | 'dark'; accent: number;
