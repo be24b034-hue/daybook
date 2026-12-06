@@ -8,7 +8,7 @@ import { desktop, syncNotifications, unlock } from './platform';
 import { dateOf, id, key, offset, parseEntry, pretty, qualifies, revise, setItem, streaks, tasksOn, weekOf, type Task } from './model';
 import { StoreProvider, useAction, useJournal } from './state';
 import { Action, IconAction, Mark, Modal, pageMotion, spring, swatches } from './ui';
-import { Launch, Onboarding } from './onboarding';
+import { Onboarding } from './onboarding';
 import { Planner, ranges, type Range } from './planner';
 import { Focus, Review, TaskEditor } from './dialogs';
 import { TaskProgress, JournalPage } from './journal-views';
@@ -39,16 +39,10 @@ const currentScreen = () => {
 const standalone = () => desktop() || Capacitor.isNativePlatform() || matchMedia('(display-mode: standalone)').matches;
 
 export default function App() {
-  const [launching, setLaunching] = useState(true);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setLaunching(false), matchMedia('(prefers-reduced-motion: reduce)').matches ? 120 : 640);
-    return () => clearTimeout(timer);
-  }, []);
   if (desktop() && getCurrentWindow().label === 'quick-add') return <QuickPopup />;
   if (Playground && location.pathname === '/playground') return <MotionConfig reducedMotion="user"><Suspense><Playground /></Suspense></MotionConfig>;
   return <MotionConfig reducedMotion="user">
-    <StoreProvider loading={null}><Journal /></StoreProvider>
-    <AnimatePresence>{launching && <Launch />}</AnimatePresence>
+    <StoreProvider loading={<div className="boot-status" role="status"><Mark size={28} /> Opening Daybook…</div>}><Journal /></StoreProvider>
   </MotionConfig>;
 }
 
@@ -218,13 +212,11 @@ function Journal() {
           {!desktop() && <IconAction className="art-toggle" icon={PanelRight} label="Toggle artwork panel" onClick={() => run(change(current => ({ ...current, settings: { ...current.settings, artwork: !art } })))} />}
           {screen !== 'today' && messages}
           <Suspense fallback={<div className="page-skeleton" />}>
-            <AnimatePresence mode="wait">
               {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner taskProgress={(task, date) => setOverlay({ kind: 'task-progress', task, date })} openJournal={() => go('journal')} messages={messages} added={added} range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => { setPhotoDate(date); go('progress'); }} /></motion.div>}
               {screen === 'journal' && <motion.div key="journal" {...pageMotion}><JournalPage initialDate={date} /></motion.div>}
               {screen === 'progress' && <Progress key="progress" initialPhoto={photoDate} taskProgress={task => setOverlay({ kind: 'task-progress', task, date: today })} />}
               {screen === 'insights' && <Insights key="insights" />}
               {screen === 'settings' && <Settings key="settings" install={() => run(install())} installed={installed} />}
-            </AnimatePresence>
           </Suspense>
           {!showArt && <DailyQuote date={journalDate} />}
         </main>

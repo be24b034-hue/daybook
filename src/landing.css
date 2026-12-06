@@ -1,6 +1,6 @@
 @import '@fontsource-variable/newsreader';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
-@font-face{font-family:Inter;src:url('/inter.ttf') format('truetype');font-display:swap}
+@font-face{font-family:Inter;src:url('/inter.woff2') format('woff2');font-display:swap}
 :root{--paper:#F4F1EA;--ink:#1B1A17;--red:#D9381E;--line:#1B1A172E;--faint:#575348;--serif:'Newsreader Variable',Georgia,serif;--mono:'IBM Plex Mono',monospace}
 *{box-sizing:border-box}
 html{background:var(--paper);color:var(--ink);scroll-behavior:smooth;font:16px/1.6 Inter,sans-serif}

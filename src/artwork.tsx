@@ -64,7 +64,7 @@ export function ArtworkPanel({ mood, date }: { mood: string; date: string }) {
   const image = preferred?.id === item?.id && preferred ? preferred.url : bundled[index % bundled.length];
   return <aside className="artwork-panel" data-mood={mood} aria-label="Daily artwork" {...reactive.events}>
     <AnimatePresence initial={false}>{image && <motion.img key={image} src={image} alt="" loading="lazy" style={{ ...reactive.points, objectPosition: '50% 43%' }}
-      initial={{ opacity: 0, filter: 'blur(3px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} />}</AnimatePresence>
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} />}</AnimatePresence>
     <ArtworkDivider />
     {count > 1 && <button className="next-art" aria-label="Next artwork" title="Next artwork" onClick={() => choose({ rotation, offset: (offset + 1) % count })}><ChevronRight size={17} /></button>}
     <DailyQuote date={date} panel />

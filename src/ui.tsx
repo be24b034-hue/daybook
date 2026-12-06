@@ -12,7 +12,7 @@ export const swatches = [
 ];
 export const categoryColors = ['#A68CFA', '#67BDA3', '#E9A777', '#E38AAC'];
 export const spring = { type: 'spring', stiffness: 490, damping: 36, mass: 0.48 } as const;
-export const pageMotion = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -5 }, transition: { duration: 0.21 } };
+export const pageMotion = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -5 }, transition: { duration: 0.14 } };
 export function Mark({ animated = false, size = 35 }: { animated?: boolean; size?: number }) {
   const reduced = useReducedMotion();
   const draw = animated && !reduced;

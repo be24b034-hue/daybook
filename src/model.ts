@@ -34,7 +34,16 @@ export const offset = (value: DayKey, days: number) => {
   return key(date);
 };
 export const delta = (a: DayKey, b: DayKey) => (Date.parse(a) - Date.parse(b)) / 86400000;
-export const pretty = (value: DayKey, options: Intl.DateTimeFormatOptions) => dateOf(value).toLocaleDateString(undefined, options);
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+export function pretty(value: DayKey, options: Intl.DateTimeFormatOptions) {
+  const signature = JSON.stringify(options);
+  let format = dateFormats.get(signature);
+  if (!format) {
+    format = new Intl.DateTimeFormat(undefined, options);
+    dateFormats.set(signature, format);
+  }
+  return format.format(dateOf(value));
+}
 export const weekOf = (value: DayKey, start: number) => offset(value, -((dateOf(value).getDay() - start + 7) % 7));
 export const validDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(+dateOf(value)) && key(dateOf(value)) === value;
 export const validTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -50,11 +59,13 @@ export function setItem(data: Data, day: DayKey, task: string, patch: Occurrence
 export function occurs(task: Task, day: DayKey) {
   if (day < task.start || (task.effective && day < task.effective) || (task.archived && day >= task.archived)) return false;
   if (!task.repeat) return day === task.start;
-  const weekday = dateOf(day).getDay();
   switch (task.repeat.kind) {
     case 'daily': return true;
-    case 'weekdays': return weekday > 0 && weekday < 6;
-    case 'days': return task.repeat.days?.includes(weekday) ?? false;
+    case 'weekdays': {
+      const weekday = dateOf(day).getDay();
+      return weekday > 0 && weekday < 6;
+    }
+    case 'days': return task.repeat.days?.includes(dateOf(day).getDay()) ?? false;
     case 'interval': return delta(day, task.start) % (task.repeat.interval || 1) === 0;
     case 'weekly': return delta(day, task.start) % 7 === 0;
     case 'monthly': {
@@ -64,35 +75,102 @@ export function occurs(task: Task, day: DayKey) {
     }
   }
 }
+type TaskIndex = { byDay: Map<DayKey, Task[]>; recurring: Task[]; order: Map<Task, number> };
+const taskIndexes = new WeakMap<Task[], TaskIndex>();
+function getTaskIndex(tasks: Task[]) {
+  const cached = taskIndexes.get(tasks);
+  if (cached) return cached;
+  const index: TaskIndex = { byDay: new Map(), recurring: [], order: new Map() };
+  for (const [position, task] of tasks.entries()) {
+    index.order.set(task, position);
+    if (task.repeat) index.recurring.push(task);
+    else {
+      const day = index.byDay.get(task.start);
+      if (day) day.push(task);
+      else index.byDay.set(task.start, [task]);
+    }
+  }
+  taskIndexes.set(tasks, index);
+  return index;
+}
+function matchingTasks(data: Data, day: DayKey) {
+  const { byDay, recurring } = getTaskIndex(data.tasks);
+  const items = data.days[day]?.items;
+  return [...(byDay.get(day) ?? []), ...recurring].filter(task => !items?.[task.id]?.hidden && occurs(task, day));
+}
+const daysBySnapshot = new WeakMap<Data, Map<DayKey, Task[]>>();
 export function tasksOn(data: Data, day: DayKey) {
-  const items = data.days[day]?.items ?? {};
-  return data.tasks.filter(task => !items[task.id]?.hidden && occurs(task, day)).sort((a, b) =>
-    (items[a.id]?.rank ?? Infinity) - (items[b.id]?.rank ?? Infinity) ||
-    (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
+  let cache = daysBySnapshot.get(data);
+  if (!cache) { cache = new Map(); daysBySnapshot.set(data, cache); }
+  const cached = cache.get(day);
+  if (cached) return cached;
+  const items = data.days[day]?.items;
+  const { order } = getTaskIndex(data.tasks);
+  const tasks = matchingTasks(data, day).sort((a, b) =>
+    (items?.[a.id]?.rank ?? Infinity) - (items?.[b.id]?.rank ?? Infinity) ||
+    (a.time ?? '99:99').localeCompare(b.time ?? '99:99') ||
+    (order.get(a) ?? 0) - (order.get(b) ?? 0));
+  cache.set(day, tasks);
+  return tasks;
 }
 export const done = (data: Data, day: DayKey, task: string) => Boolean(data.days[day]?.items[task]?.done);
-export function counts(data: Data, day: DayKey) {
-  const tasks = tasksOn(data, day);
+type DayCounts = { total: number; complete: number; percent: number };
+const countsBySnapshot = new WeakMap<Data, Map<DayKey, DayCounts>>();
+export function counts(data: Data, day: DayKey): DayCounts {
+  let cache = countsBySnapshot.get(data);
+  if (!cache) { cache = new Map(); countsBySnapshot.set(data, cache); }
+  const cached = cache.get(day);
+  if (cached) return cached;
+  const tasks = matchingTasks(data, day);
   const complete = tasks.filter(task => done(data, day, task.id)).length;
-  return { total: tasks.length, complete, percent: tasks.length ? Math.round(complete * 100 / tasks.length) : 0 };
+  const result = { total: tasks.length, complete, percent: tasks.length ? Math.round(complete * 100 / tasks.length) : 0 };
+  cache.set(day, result);
+  return result;
 }
 export function qualifies(data: Data, day: DayKey) {
+  if (data.settings.photoRequired && !data.days[day]?.photo) return false;
   const { total, complete } = counts(data, day);
-  return total > 0 && complete * 100 >= data.settings.threshold * total &&
-    (!data.settings.photoRequired || Boolean(data.days[day]?.photo));
+  return total > 0 && complete * 100 >= data.settings.threshold * total;
 }
+const streakCache = new WeakMap<Data, { day: DayKey; current: number; best: number }>();
 export function streaks(data: Data, today: DayKey) {
-  const first = data.tasks.reduce((min, task) => task.start < min ? task.start : min, today);
+  const cached = streakCache.get(data);
+  if (cached?.day === today) return { current: cached.current, best: cached.best };
+  // With a positive threshold, only days with a completed item can qualify.
+  const days = data.settings.threshold > 0
+    ? Object.keys(data.days).filter(day => day < today && Object.values(data.days[day].items).some(item => item.done)).sort()
+    : allPastDates(data, today);
   let current = 0, best = data.best, lastFreeze = '';
-  for (let day = first; day < today; day = offset(day, 1)) {
-    if (qualifies(data, day)) current++;
-    else if (current && data.settings.freeze && lastFreeze !== weekOf(day, data.settings.weekStart)) {
-      lastFreeze = weekOf(day, data.settings.weekStart);
-    } else current = 0;
+  let previous: DayKey | undefined;
+  const bridgeGap = (next: DayKey) => {
+    if (!previous || !current) return;
+    if (delta(next, previous) <= 1) return;
+    if (!data.settings.freeze) { current = 0; return; }
+    // One freeze per week can cover adjacent dates at a week boundary.
+    for (let day = offset(previous, 1); day < next && current; day = offset(day, 1)) {
+      const week = weekOf(day, data.settings.weekStart);
+      if (week === lastFreeze) current = 0;
+      else lastFreeze = week;
+    }
+  };
+  for (const day of days) {
+    if (!qualifies(data, day)) continue;
+    bridgeGap(day);
+    previous = day;
+    current++;
     best = Math.max(best, current);
   }
+  bridgeGap(today);
   if (qualifies(data, today)) current++;
-  return { current, best: Math.max(best, current) };
+  best = Math.max(best, current);
+  streakCache.set(data, { day: today, current, best });
+  return { current, best };
+}
+function allPastDates(data: Data, today: DayKey) {
+  const first = data.tasks.reduce((min, task) => task.start < min ? task.start : min, today);
+  const dates: DayKey[] = [];
+  for (let day = first; day < today; day = offset(day, 1)) dates.push(day);
+  return dates;
 }
 export function habitStreak(data: Data, task: Task, today: DayKey) {
   const series = task.series ?? task.id;

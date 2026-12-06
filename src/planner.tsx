@@ -190,7 +190,7 @@ function TaskRow({ task, index, date, checked, complete, edit, progress, onDragE
   return <Reorder.Item value={task} layoutId={'task-' + task.id} dragListener={false} dragControls={drag}
     onDragStart={() => setDragging(true)} onDragEnd={() => { setDragging(false); onDragEnd(); }}
     data-dragging={dragging} initial={reduced ? false : { opacity: 0, y: 6 }} animate={{ opacity: checked ? 0.52 : 1, y: checked ? 2 : 0 }}
-    transition={{ layout: spring, opacity: { duration: .18, delay: Math.min(index, 7) * .03 } }} className={'task-item ' + (checked ? 'is-done' : '')}>
+    transition={{ layout: spring, opacity: { duration: .14 } }} className={'task-item ' + (checked ? 'is-done' : '')}>
     <motion.div className={'task-row interactive-surface ' + (checked ? 'checked' : '')} {...reactive.events} onPanEnd={(_, info) => {
       if (Math.abs(info.offset.x) < 42 || Math.abs(info.offset.y) > Math.abs(info.offset.x) * 0.5) return;
       if (info.offset.x > 0) toggle(true); else { setExpanded(true); tap(); }
