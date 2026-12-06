@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
-import { Activity, ArrowDownToLine, CalendarDays, CalendarRange, CheckCircle2, Command, Image, LockKeyhole, Minus, PanelRight, Plus, Search, Settings as SettingsIcon, Square, X, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowDownToLine, CalendarDays, CalendarRange, CheckCircle2, Command, Image, LockKeyhole, BookOpen, Minus, PanelRight, Plus, Search, Settings as SettingsIcon, Square, X, type LucideIcon } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Capacitor } from '@capacitor/core';
 import { emitTo, listen } from '@tauri-apps/api/event';
@@ -11,6 +11,7 @@ import { Action, IconAction, Mark, Modal, pageMotion, spring, swatches } from '.
 import { Launch, Onboarding } from './onboarding';
 import { Planner, ranges, type Range } from './planner';
 import { Focus, Review, TaskEditor } from './dialogs';
+import { TaskProgress, JournalPage } from './journal-views';
 import { FullscreenButton } from './view-controls';
 import { DailyQuote, MonthTally } from './diary-details';
 import { ArtworkPanel } from './artwork';
@@ -22,12 +23,13 @@ const Insights = lazy(() => import('./insights'));
 const Settings = lazy(() => import('./settings'));
 const Playground = import.meta.env.DEV ? lazy(() => import('./playground')) : null;
 
-type Screen = 'today' | 'progress' | 'insights' | 'settings';
-type Overlay = { kind: 'task'; task: Task; date: string; existing: boolean } | { kind: 'review'; date: string } |
+type Screen = 'today' | 'progress' | 'journal' | 'insights' | 'settings';
+type Overlay = { kind: 'task-progress'; task: Task; date: string } | { kind: 'task'; task: Task; date: string; existing: boolean } | { kind: 'review'; date: string } |
   { kind: 'focus'; task: Task } | { kind: 'palette' } | { kind: 'install' };
 type InstallPrompt = Event & { prompt: () => Promise<unknown>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 const navigation: { id: Screen; name: string; Icon: LucideIcon }[] = [
   { id: 'today', name: 'Today', Icon: CalendarDays }, { id: 'progress', name: 'Progress', Icon: Image },
+  { id: 'journal', name: 'Journal', Icon: BookOpen },
   { id: 'insights', name: 'Insights', Icon: Activity }, { id: 'settings', name: 'Settings', Icon: SettingsIcon },
 ];
 const currentScreen = () => {
@@ -53,6 +55,7 @@ export default function App() {
 function Journal() {
   const { data, today, change, attach, toasts, dismissToast, celebrate, notice } = useJournal(), run = useAction();
   const [photoDate, setPhotoDate] = useState<string>();
+  const journalDrafts = useRef(new Map<string, string>());
   const upload = useRef<HTMLInputElement>(null);
   const [screen, setScreen] = useState<Screen>(currentScreen), [range, setRange] = useState<Range>('Today'), [chosen, setChosen] = useState<string>();
   const [overlay, setOverlay] = useState<Overlay>(), [installPrompt, setInstallPrompt] = useState<InstallPrompt>(), [installed, setInstalled] = useState(standalone);
@@ -179,7 +182,7 @@ function Journal() {
   const editTask = (task: Task, date: string, existing: boolean) => setOverlay({ kind: 'task', task, date, existing });
   const saveTask = async (item: Task) => {
     if (overlay?.kind !== 'task') return;
-    await change(current => overlay.existing ? revise(current, item, overlay.date) : { ...current, tasks: [...current.tasks, item] });
+    await change(current => overlay.existing ? revise(current, { ...item, progressPhotos: current.tasks.find(task => task.id === item.id)?.progressPhotos }, overlay.date) : { ...current, tasks: [...current.tasks, item] });
     close();
     if (overlay.existing) notice('Task updated.'); else added(item.start);
   };
@@ -217,19 +220,20 @@ function Journal() {
           {screen !== 'today' && messages}
           <Suspense fallback={<div className="page-skeleton" />}>
             <AnimatePresence mode="wait">
-              {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner messages={messages} added={added} range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => { setPhotoDate(date); go('progress'); }} /></motion.div>}
-              {screen === 'progress' && <Progress key="progress" initialPhoto={photoDate} />}
+              {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner taskProgress={(task, date) => setOverlay({ kind: 'task-progress', task, date })} openJournal={() => go('journal')} messages={messages} added={added} range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => { setPhotoDate(date); go('progress'); }} /></motion.div>}
+              {screen === 'journal' && <motion.div key="journal" {...pageMotion}><JournalPage initialDate={date} drafts={journalDrafts.current} /></motion.div>}
+              {screen === 'progress' && <Progress key="progress" initialPhoto={photoDate} taskProgress={task => setOverlay({ kind: 'task-progress', task, date: today })} />}
               {screen === 'insights' && <Insights key="insights" />}
               {screen === 'settings' && <Settings key="settings" install={() => run(install())} installed={installed} />}
             </AnimatePresence>
           </Suspense>
           {!showArt && <DailyQuote date={journalDate} />}
         </main>
-        {showArt && <ArtworkPanel mood={screen} date={journalDate} />}
+        {showArt && <ArtworkPanel mood={screen === 'journal' ? 'settings' : screen} date={journalDate} />}
         <nav className="mobile-nav" aria-label="Mobile navigation">
-          {navigation.map(({ id, name, Icon }, index) => <div className="mobile-nav-slot" key={id} style={{ gridColumn: index >= 2 ? index + 2 : index + 1 }}>
+          {navigation.map(({ id, name, Icon }, index) => <div className="mobile-nav-slot" key={id} style={{ gridColumn: index + 1 }}>
             <NavItem mobile Icon={Icon} name={name} active={screen === id && (id !== 'today' || (date === today && range !== 'Later'))} onClick={() => { if (id === 'today') pickRange('Today'); go(id); }} /></div>)}
-          <motion.button type="button" className="mobile-add" whileTap={{ scale: 0.92 }} aria-label="New task" onClick={() => newTask(draftDate)}><Plus size={25} /></motion.button>
+
         </nav>
       </div>}
     {(!data.settings.onboarded || locked) && messages}
@@ -246,6 +250,7 @@ function Journal() {
       await change(current => setItem(current, date, task.id, { hidden: true }));
       close(); notice('Task deleted.', () => run(change(current => setItem(current, date, task.id, { hidden: false }))));
     }} />}
+    {!locked && overlay?.kind === 'task-progress' && <TaskProgress task={overlay.task} initialDate={overlay.date} onClose={close} />}
     {!locked && overlay?.kind === 'review' && <Review date={overlay.date} onClose={close} />}
     {!locked && overlay?.kind === 'focus' && <Focus task={overlay.task} onClose={close} />}
     {!locked && overlay?.kind === 'palette' && <Palette date={date} go={next => { go(next); close(); }} newTask={() => newTask(draftDate)} review={() => setOverlay({ kind: 'review', date })} edit={task => editTask(task, date, true)} close={close} />}

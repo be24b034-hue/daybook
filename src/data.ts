@@ -3,7 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { isTauri, invoke } from '@tauri-apps/api/core';
 import { Capacitor } from '@capacitor/core';
 import type Database from '@tauri-apps/plugin-sql';
-import { defaults, fresh, id, validDay, type Data } from './model';
+import { defaults, fresh, id, validDay, taskPhotoNames, type Data } from './model';
 
 type Snapshot = { key: string; data: Data };
 type Photo = { id: string; image: Blob };
@@ -123,7 +123,7 @@ export async function exportBackup(data: Data) {
     entries['photos/' + filename] = new Uint8Array(await photo.arrayBuffer());
     manifest.days[date].photo = filename;
   }
-  for (const name of new Set(data.tasks.flatMap(task => task.photos ?? []))) {
+  for (const name of new Set(data.tasks.flatMap(taskPhotoNames))) {
     const photo = await getPhoto(name);
     if (!photo) throw new Error('A task photo is missing. The backup was not exported.');
     entries['photos/' + name] = new Uint8Array(await photo.arrayBuffer());
@@ -161,17 +161,26 @@ export async function importBackup(source: File) {
   const images: Photo[] = [];
   const restored = new Map<string, string>();
   for (const task of data.tasks) {
-    if (task.photos === undefined) continue;
-    if (!Array.isArray(task.photos)) throw new Error('Invalid task photos in backup.');
-    task.photos = task.photos.map(name => {
-      if (typeof name !== 'string' || !photoPath.test('photos/' + name) || !files['photos/' + name]) throw new Error('Missing task photo in backup.');
-      const prior = restored.get(name);
-      if (prior) return prior;
-      const filename = id() + '.jpg';
-      images.push({ id: filename, image: new Blob([Uint8Array.from(files['photos/' + name]).buffer], { type: 'image/jpeg' }) });
-      restored.set(name, filename);
-      return filename;
-    });
+    const restoreNames = (names: string[]) => {
+      if (!Array.isArray(names)) throw new Error('Invalid task photos in backup.');
+      return names.map(name => {
+        if (typeof name !== 'string' || !photoPath.test('photos/' + name) || !files['photos/' + name]) throw new Error('Missing task photo in backup.');
+        const prior = restored.get(name);
+        if (prior) return prior;
+        const filename = id() + '.jpg';
+        images.push({ id: filename, image: new Blob([Uint8Array.from(files['photos/' + name]).buffer], { type: 'image/jpeg' }) });
+        restored.set(name, filename);
+        return filename;
+      });
+    };
+    if (task.photos !== undefined) task.photos = restoreNames(task.photos);
+    if (task.progressPhotos !== undefined) {
+      if (!record(task.progressPhotos)) throw new Error('Invalid task progress in backup.');
+      task.progressPhotos = Object.fromEntries(Object.entries(task.progressPhotos).map(([date, names]) => {
+        if (!validDay(date)) throw new Error('Invalid task progress date in backup.');
+        return [date, restoreNames(names)];
+      }));
+    }
   }
   for (const day of Object.values(data.days)) {
     if (!day.photo) continue;

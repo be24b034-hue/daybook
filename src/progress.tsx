@@ -3,14 +3,18 @@ import { motion } from 'motion/react';
 import { Camera, Check, Columns2, Download, Pause, Play, RotateCcw } from 'lucide-react';
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { getPhoto, saveFile } from './data';
-import { dateOf, key, offset, pretty, weekOf } from './model';
+import { dateOf, key, offset, pretty, taskSeries, weekOf, type Task } from './model';
 import { useAction, useJournal } from './state';
 import { Action, Card, DateArrows, EmptyArt, Header, Modal, Photo, PhotoActions, pageMotion } from './ui';
 
 type Frame = { date: string; name: string };
 const dateLabel = (date: string) => pretty(date, { month: 'long', day: 'numeric', year: 'numeric' });
-export default function Progress({ initialPhoto }: { initialPhoto?: string }) {
+export default function Progress({ initialPhoto, taskProgress }: { initialPhoto?: string; taskProgress: (task: Task) => void }) {
   const { data, today } = useJournal(), run = useAction();
+  const [tab, setTab] = useState<'tasks' | 'days'>(initialPhoto ? 'days' : 'tasks');
+  const [query, setQuery] = useState('');
+  const tracked = [...new Map(data.tasks.map(task => [taskSeries(task), task])).values()]
+    .filter(task => task.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const [month, setMonth] = useState((initialPhoto ?? today).slice(0, 7) + '-01');
   const [mode, setMode] = useState<'viewer' | 'compare' | 'timelapse' | undefined>(initialPhoto ? 'viewer' : undefined);
   const [index, setIndex] = useState(() => Math.max(0, Object.keys(data.days).filter(day => data.days[day].photo).sort().indexOf(initialPhoto ?? ''))), [selection, setSelection] = useState<string[]>([]), [selecting, setSelecting] = useState(false);
@@ -40,8 +44,18 @@ export default function Progress({ initialPhoto }: { initialPhoto?: string }) {
     try { await exportGif(frames); } finally { setBusy(false); }
   };
   return <motion.div {...pageMotion} className="screen progress-screen">
-    <Header title="Progress" subtitle="A little change, captured every day." kicker="PHOTO JOURNAL" action={<span className="header-count"><Camera size={16} /> {frames.length} {frames.length === 1 ? 'photo' : 'photos'}</span>} />
-    <div className="progress-layout">
+    <Header title="Progress" subtitle="A little change, captured every day." kicker="PHOTO JOURNAL" action={tab === 'days' && <span className="header-count"><Camera size={16} /> {frames.length} {frames.length === 1 ? 'photo' : 'photos'}</span>} />
+    <div className="chip-row" aria-label="Progress views">
+      <Action aria-pressed={tab === 'tasks'} onClick={() => setTab('tasks')}>By task</Action>
+      <Action aria-pressed={tab === 'days'} onClick={() => setTab('days')}>Daily photos</Action>
+    </div>
+    {tab === 'tasks' && <section className="progress-task-list" aria-label="Task histories">
+      <label className="field"><span>Find a task</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search task titles" /></label>
+      {tracked.length ? tracked.map(task => <button key={task.id} type="button" onClick={() => taskProgress(task)}>
+        <span>{task.title}</span><span className="muted">View progress</span>
+      </button>) : <p className="muted">{data.tasks.length ? 'No matching tasks.' : 'Add a task to start tracking it here.'}</p>}
+    </section>}
+    {tab === 'days' && <div className="progress-layout">
       <Card className="photo-calendar">
         <div className="card-heading"><div><p className="eyebrow">MONTH VIEW</p><h2>{pretty(month, { month: 'long', year: 'numeric' })}</h2></div>
           <DateArrows label="month" previous={() => shift(-1)} next={() => shift(1)} /></div>
@@ -74,7 +88,7 @@ export default function Progress({ initialPhoto }: { initialPhoto?: string }) {
           <Action icon={Download} disabled={frames.length < 2 || busy} onClick={() => run(makeGif())}>{busy ? 'Exporting…' : 'Export GIF'}</Action>
         </Card>
       </aside>
-    </div>
+    </div>}
     {mode && <Modal className="photo-dialog" title={mode === 'compare' ? 'Compare photos' : mode === 'timelapse' ? 'Timelapse' : 'Photo journal'} onClose={() => { setPlaying(false); setMode(undefined); }}>
       {mode === 'compare' && compare.length === 2 ? <>
         <div className="comparison">

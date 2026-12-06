@@ -47,3 +47,8 @@ ol.installation-note{padding-left:20px}
 @media(max-width:630px){.shell{width:calc(100% - 34px)}.cover,.downloads{grid-template-columns:1fr;gap:21px}.cover h1{font-size:73px}.cover p{margin:9px 0 13px}.masthead nav{gap:9px;font-size:.73rem}.masthead .brand{font-size:26px}.downloads article+article{border-left:0;padding:15px 0 0;border-top:1px solid var(--line)}.features{gap:15px}.features h2{font-size:21px}.footer span:last-child{margin-left:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button{transition:none}.button:active{transform:none}}
 
+.cover{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:34px;padding:65px 0 48px}
+.cover h1{font-size:clamp(54px,8vw,113px);line-height:.91}
+.cover-copy p{max-width:44ch;margin:15px auto 23px}
+.cover .download-actions{justify-content:center}.product{width:min(100%,830px);padding:0}
+@media(max-width:630px){.cover{padding:45px 0 32px;gap:26px}.cover h1{font-size:clamp(47px,12vw,67px)}}

@@ -13,8 +13,8 @@ export const ranges: Range[] = ['Today', 'Tomorrow', 'Later'];
 export type EditTask = (task: Task, date: string, existing: boolean) => void;
 
 const quickTitle = 'Add a task';
-export function Planner({ added, messages, range, setRange, date, setDate, edit, focus, review, progress }: {
-  messages: ReactNode; added: (day: string) => void; range: Range; setRange: (mode: Range) => void; date: string; setDate: (date: string) => void;
+export function Planner({ taskProgress, openJournal, added, messages, range, setRange, date, setDate, edit, focus, review, progress }: {
+  taskProgress: (task: Task, date: string) => void; openJournal: () => void; messages: ReactNode; added: (day: string) => void; range: Range; setRange: (mode: Range) => void; date: string; setDate: (date: string) => void;
   edit: EditTask; focus: (task: Task) => void; review: (date: string) => void; progress: () => void;
 }) {
   const { data, today, change, notice } = useJournal(), run = useAction();
@@ -58,8 +58,9 @@ export function Planner({ added, messages, range, setRange, date, setDate, edit,
           <span className="diary-label"><span>{month}</span><span>{pretty(date, { weekday: 'long' })} · {present.getFullYear()}</span></span>
         </motion.h1>}
         {!isToday && <Action variant="quiet" onClick={() => setRange('Today')}>Back to today <kbd>T</kbd></Action>}
-        {reviewButton}
+        <Action icon={NotebookPen} variant="quiet" onClick={openJournal}>Journal</Action>
       </header>
+      <details className="day-planning"><summary>Calendar and schedule</summary>
       <div className="planner-controls">
         <div className="segments" aria-label="Planner date range">{ranges.map(item =>
           <button type="button" key={item} aria-pressed={range === item && (item === 'Later' || date === (item === 'Today' ? today : tomorrow))} onClick={() => setRange(item)}>
@@ -74,10 +75,10 @@ export function Planner({ added, messages, range, setRange, date, setDate, edit,
             data-today={day === today} onClick={() => setDate(day)}>
             <span>{pretty(day, { weekday: 'short' }).slice(0, 3)}</span><strong>{Number(day.slice(-2))}</strong><i className={activity.total ? activity.complete === activity.total ? 'all' : 'planned' : ''} /></motion.button>;
         })}
-      </motion.div>
+      </motion.div></details>
 
       {!upcoming && <div className="diary-progress">
-        <span><NumberUp value={stats.percent} />% complete</span><span className="progress-rule" role="progressbar" aria-label="Day completion" aria-valuenow={stats.percent}><motion.i initial={false} animate={{ scaleX: stats.percent / 100 }} transition={spring} /></span><span>{stats.complete}/{stats.total} · goal {data.settings.goal}</span>
+        <span><NumberUp value={stats.percent} />% complete</span><span>{stats.complete}/{stats.total} · goal {data.settings.goal}</span>
       </div>}
 
       {isToday && carry.length > 0 && <div className="carry glass"><div className="tile-icon"><CalendarCheck size={17} /></div>
@@ -94,11 +95,12 @@ export function Planner({ added, messages, range, setRange, date, setDate, edit,
         </motion.form>
         {messages}
         {upcoming ? upcomingDays.length ? <div className="upcoming-list">{upcomingDays.map(day => <section key={day}>
-          <h3>{pretty(day, { weekday: 'long', month: 'short', day: 'numeric' })}</h3><Tasks date={day} edit={edit} focus={focus} /></section>)}</div> :
-          <Empty title="Open days ahead." text="Future tasks and habits will appear here by date." /> : <Tasks date={date} edit={edit} focus={focus} />}
+          <h3>{pretty(day, { weekday: 'long', month: 'short', day: 'numeric' })}</h3><Tasks date={day} edit={edit} focus={focus} taskProgress={taskProgress} /></section>)}</div> :
+          <Empty title="Open days ahead." text="Future tasks and habits will appear here by date." /> : <Tasks date={date} edit={edit} focus={focus} taskProgress={taskProgress} />}
         {upcoming && <Action onClick={() => setHorizon(horizon + 30)}>Show more days</Action>}
       </section>
     </div>
+    <details className="day-notes"><summary>Daily photo and review</summary>
     <aside className="planner-aside" aria-label="Day journal">
       {!future && <Card className="streak-card">
         <div><h2>Streak</h2><motion.strong className="streak-value" key={streak.current} initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={spring}><NumberUp value={streak.current} /><span>{streak.current === 1 ? ' day' : ' days'}</span></motion.strong><p className="muted">Best {streak.best}</p></div>
@@ -112,7 +114,8 @@ export function Planner({ added, messages, range, setRange, date, setDate, edit,
         </motion.button>}
         {future ? <p className="muted">Photo opens on this day</p> : <PhotoActions date={date} hasPhoto={Boolean(photo)} />}
       </Card>
-    </aside>
+    </aside>{reviewButton}
+    </details>
   </div>;
 }
 function MiniWeek({ data, date }: { data: Data; date: string }) {
@@ -124,7 +127,7 @@ function MiniWeek({ data, date }: { data: Data; date: string }) {
 }
 
 const repeatName: Record<string, string> = { daily: 'Daily', weekdays: 'Weekdays', days: 'Selected days', interval: 'Repeats', weekly: 'Weekly', monthly: 'Monthly' };
-function Tasks({ date, edit, focus }: { date: string; edit: EditTask; focus: (task: Task) => void }) {
+function Tasks({ date, edit, focus, taskProgress }: { date: string; edit: EditTask; taskProgress: (task: Task, date: string) => void; focus: (task: Task) => void }) {
   const { data, today, change, notice } = useJournal(), run = useAction();
   const stable = useMemo(() => tasksOn(data, date), [data, date]);
   const [order, setOrder] = useState(stable);
@@ -155,7 +158,7 @@ function Tasks({ date, edit, focus }: { date: string; edit: EditTask; focus: (ta
           if (next && !wasDone) notice('Task completed.', () => run(change(current => setItem(current, date, task.id, { done: false }))));
         }));
       }}
-      edit={() => edit(task, date, true)} onDragEnd={persist}
+      edit={() => edit(task, date, true)} progress={() => taskProgress(task, date)} onDragEnd={persist}
       actions={<>
         <Action icon={Timer} onClick={() => focus(task)}>Focus</Action>
         <Action icon={ArrowRight} onClick={() => run(change(current => move(current, task, date, offset(date > today ? date : today, 1))).then(() => notice('Task moved.')))}>Next day</Action>
@@ -166,12 +169,13 @@ function Tasks({ date, edit, focus }: { date: string; edit: EditTask; focus: (ta
   </Reorder.Group></section>)}</LayoutGroup>;
 }
 
-function TaskRow({ task, index, date, checked, complete, edit, onDragEnd, actions }: {
+function TaskRow({ task, index, date, checked, complete, edit, progress, onDragEnd, actions }: {
   task: Task; index: number; date: string; checked: boolean; complete: (swipe: boolean) => void;
-  edit: () => void; onDragEnd: () => void; actions: ReactNode;
+  edit: () => void; progress: () => void; onDragEnd: () => void; actions: ReactNode;
 }) {
   const { data } = useJournal(), drag = useDragControls(), reduced = useReducedMotion(), [expanded, setExpanded] = useState(false), [dragging, setDragging] = useState(false);
   const reactive = useReactive(0);
+  const photos = [...(task.photos ?? []), ...(task.progressPhotos?.[date] ?? [])];
   const category = data.categories.find(item => item.id === task.category);
   const toggle = (swipe = false) => {
     if (!checked) { tap(); if (data.settings.sound) paperTick(); }
@@ -191,7 +195,7 @@ function TaskRow({ task, index, date, checked, complete, edit, onDragEnd, action
       </button>
       <button type="button" className="task-copy" aria-label={'Edit ' + task.title} onClick={edit}>
         <span className="task-title">{task.title}{checked && <motion.i initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} />}</span>
-        {Boolean(task.photos?.length) && <span className="task-photo-strip">{task.photos!.slice(0, 3).map((name, i) => <Photo key={name} name={name} alt={'Task photo ' + (i + 1)} />)}<small>{task.photos!.length} {task.photos!.length === 1 ? 'photo' : 'photos'}</small></span>}
+        {Boolean(photos.length) && <span className="task-photo-strip">{photos.slice(0, 3).map((name, i) => <Photo key={name} name={name} alt={'Task photo ' + (i + 1)} />)}<small>{photos.length} {photos.length === 1 ? 'photo' : 'photos'}</small></span>}
         {(category || task.time || task.repeat || task.priority) && <span className="task-meta">
           {category && <span><i style={{ background: categoryColors[category.color % categoryColors.length] }} />{category.name}</span>}
           {task.time && <span><Clock3 size={12} />{task.time}</span>}
@@ -202,6 +206,7 @@ function TaskRow({ task, index, date, checked, complete, edit, onDragEnd, action
           {Array.from({ length: 7 }, (_, i) => <i key={i} className={done(data, offset(date, i - 6), task.id) ? 'hit' : ''} />)}</span>}
       </button>
       <button type="button" aria-label={'Drag to reorder ' + task.title} className="drag-handle icon-action" onPointerDown={event => { drag.start(event); tap(); }} title="Drag to reorder"><GripVertical size={16} /></button>
+      <IconAction icon={Camera} label={'Progress for ' + task.title} onClick={progress} />
       <IconAction icon={ChevronRight} label={'Actions for ' + task.title} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
     </motion.div>
     <AnimatePresence>{expanded && <motion.div className="task-actions" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>{actions}</motion.div>}</AnimatePresence>
