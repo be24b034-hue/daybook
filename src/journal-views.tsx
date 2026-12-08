@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight } from 'lucide-react';
 import { done, offset, pretty, setDay, taskSeries, validDay, type Task } from './model';
 import { journalDraftKey, useAction, useJournal } from './state';
+import { useJournalPdf } from './journal-export';
 import { Action, IconAction, Modal, Photo } from './ui';
 
 export function TaskProgress({ task, initialDate, onClose }: { task: Task; initialDate: string; onClose: () => void }) {
@@ -119,13 +120,17 @@ export function JournalPage({ initialDate }: { initialDate: string }) {
   const [drafts, setDrafts] = useState(readJournalDrafts);
   const [query, setQuery] = useState('');
   const [draftError, setDraftError] = useState(false);
-  const updateDraft = (value?: string) => {
-    const next = { ...drafts };
-    if (value === undefined) delete next[date];
-    else next[date] = value;
-    setDrafts(next);
-    try { localStorage.setItem(journalDraftKey, JSON.stringify(next)); setDraftError(false); }
-    catch { setDraftError(true); }
+  const pdf = useJournalPdf();
+  const updateDraft = (value?: string, expected?: string) => {
+    setDrafts(current => {
+      if (expected !== undefined && current[date] !== expected) return current;
+      const next = { ...current };
+      if (value === undefined) delete next[date];
+      else next[date] = value;
+      try { localStorage.setItem(journalDraftKey, JSON.stringify(next)); }
+      catch { queueMicrotask(() => setDraftError(true)); }
+      return next;
+    });
   };
   const entries = [...new Set([...Object.keys(drafts), ...Object.keys(data.days).filter(day => data.days[day].journal?.trim())])]
     .sort((a, b) => b.localeCompare(a));
@@ -134,12 +139,14 @@ export function JournalPage({ initialDate }: { initialDate: string }) {
     return [day, drafts[day], data.days[day]?.journal].some(value => value?.toLocaleLowerCase().includes(needle));
   });
   return <section className="journal-page">
-    <header className="journal-heading"><h1>Journal</h1><div>
+    <header className="journal-heading"><h1>Daily notes</h1><div>
       {date !== today && <Action variant="quiet" onClick={() => setDate(today)}>Today</Action>}
       <IconAction icon={ChevronLeft} label="Previous journal day" onClick={() => setDate(offset(date, -1))} />
       <IconAction icon={ChevronRight} label="Next journal day" disabled={date === today} onClick={() => setDate(offset(date, 1))} />
     </div></header>
-    <JournalEntry key={date} date={date} draft={drafts[date]} onDraft={updateDraft} />
+    <JournalEntry key={date} date={date} draft={drafts[date]} onDraft={updateDraft} onExport={pdf.autoExport} />
+    {pdf.controls(date, drafts[date] ?? data.days[date]?.journal ?? '')}
+    <p className="journal-export-status" role="status">{pdf.status}</p>
     {draftError && <p role="status">Draft storage is full or unavailable. Use Save entry before leaving.</p>}
     {entries.length > 0 && <section className="journal-index"><h2>Entries</h2>
       <label className="field"><span>Search journal</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
@@ -153,25 +160,51 @@ export function JournalPage({ initialDate }: { initialDate: string }) {
   </section>;
 }
 
-function JournalEntry({ date, draft, onDraft }: { date: string; draft?: string; onDraft: (text?: string) => void }) {
-  const { data, change, notice } = useJournal(), run = useAction();
+function JournalEntry({ date, draft, onDraft, onExport }: {
+  date: string;
+  draft?: string;
+  onDraft: (text?: string, expected?: string) => void;
+  onExport: (date: string, text: string) => void;
+}) {
+  const { data, change } = useJournal();
   const saved = data.days[date]?.journal ?? '';
   const text = draft ?? saved;
-  const [busy, setBusy] = useState(false);
-  return <form className="journal-entry" onSubmit={event => {
-    event.preventDefault();
-    setBusy(true);
-    const journal = text.trimEnd();
-    run(change(current => setDay(current, date, { journal: journal || undefined })).then(() => {
-      onDraft(); notice(journal ? 'Journal entry saved.' : 'Journal entry cleared.');
-    }).finally(() => setBusy(false)));
-  }}>
+  const pending = useRef<string | undefined>(undefined);
+  const latest = useRef(draft);
+  latest.current = draft;
+  const [status, setStatus] = useState('');
+  const persist = useRef(() => {});
+  persist.current = () => {
+    const value = latest.current;
+    if (value === undefined || value === pending.current) return;
+    pending.current = value;
+    setStatus('Saving…');
+    const journal = value.trimEnd();
+    void change(current => setDay(current, date, { journal: journal || undefined })).then(() => {
+      onDraft(undefined, value);
+      onExport(date, journal);
+      setStatus('Saved on this device');
+    }).catch(() => setStatus('Could not save. Your draft is still here.')).finally(() => {
+      if (pending.current === value) pending.current = undefined;
+    });
+  };
+  useEffect(() => {
+    if (draft === undefined) return;
+    const timer = window.setTimeout(() => persist.current(), 650);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+  useEffect(() => () => persist.current(), []);
+  return <form className="journal-entry" onSubmit={event => { event.preventDefault(); persist.current(); }}>
     <label htmlFor="journal-entry"><time dateTime={date}>{pretty(date, { dateStyle: 'full' })}</time></label>
-    <textarea id="journal-entry" value={text} disabled={busy} rows={9} maxLength={20000} placeholder="What do you want to remember?"
-      onChange={event => { onDraft(event.target.value === saved ? undefined : event.target.value); }} />
+    <textarea id="journal-entry" value={text} rows={9} maxLength={20000} placeholder="What’s on your mind?"
+      onChange={event => {
+        const value = event.target.value;
+        onDraft(value === saved && pending.current === undefined ? undefined : value);
+        setStatus('Editing');
+      }} />
     <div className="journal-actions">
-      <Action variant="primary" type="submit" disabled={busy || text === saved}>Save entry</Action>
-      {text !== saved && <Action disabled={busy} onClick={() => { onDraft(); }}>Discard changes</Action>}
+      <Action variant="primary" type="submit" disabled={draft === undefined}>Save now</Action>
+      <span role="status">{status || (draft !== undefined ? 'Draft on this device' : saved ? 'Saved on this device' : '')}</span>
     </div>
   </form>;
 }

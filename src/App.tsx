@@ -17,6 +17,7 @@ import { DailyQuote, MonthTally } from './diary-details';
 import { ArtworkPanel } from './artwork';
 import { QuickPopup } from './windows';
 import { useReactive } from './reactive';
+import { usePageEntrance } from './entrance';
 
 const Progress = lazy(() => import('./progress'));
 const Insights = lazy(() => import('./insights'));
@@ -53,6 +54,7 @@ function Journal() {
   const [screen, setScreen] = useState<Screen>(currentScreen), [range, setRange] = useState<Range>('Today'), [chosen, setChosen] = useState<string>();
   const [overlay, setOverlay] = useState<Overlay>(), [installPrompt, setInstallPrompt] = useState<InstallPrompt>(), [installed, setInstalled] = useState(standalone);
   const [locked, setLocked] = useState(data.settings.lock), [authenticating, setAuthenticating] = useState(false);
+  const pageEntrance = usePageEntrance(data.settings.onboarded ? screen : 'onboarding');
   const date = chosen ?? (range === 'Tomorrow' ? offset(today, 1) : today);
   const go = useCallback((next: Screen) => {
     if (next !== 'progress') setPhotoDate(undefined);
@@ -84,14 +86,15 @@ function Journal() {
     const style = (system?: boolean) => {
       const useDark = data.settings.theme === 'dark' || data.settings.theme === 'system' && system;
       document.documentElement.dataset.theme = useDark ? 'dark' : 'light';
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', useDark ? '#15140F' : '#F4F1EA');
+      document.documentElement.dataset.palette = data.settings.palette ?? 'sunset';
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', useDark ? '#181313' : '#fff9f6');
     };
     const media = matchMedia('(prefers-color-scheme: dark)');
     const listener = () => style(media.matches);
     listener();
     media.addEventListener('change', listener);
     return () => media.removeEventListener('change', listener);
-  }, [data.settings.theme]);
+  }, [data.settings.theme, data.settings.palette]);
   useEffect(() => {
     if (!data.settings.onboarded) return;
     const refresh = () => { void syncNotifications(data, today).catch(() => {}); };
@@ -207,17 +210,17 @@ function Journal() {
             <button type="button" className="sidebar-profile" onClick={() => go('settings')}><span className="avatar">{data.settings.name.charAt(0).toLocaleUpperCase() || 'D'}</span><span><strong>{data.settings.name || 'My journal'}</strong><small>Stored on this device</small></span></button>
           </div>
         </aside>
-        <main className={'main-area ' + (screen === 'today' ? 'today-area' : '')}>
+        <main ref={pageEntrance} className={'main-area ' + (screen === 'today' ? 'today-area' : '')}>
           <div className="mobile-brand"><button type="button" className="brand" onClick={() => { pickRange('Today'); go('today'); }}><Mark size={26} /><span>Daybook</span></button>{!desktop() && <FullscreenButton />}<IconAction icon={Search} label="Open command palette" onClick={() => setOverlay({ kind: 'palette' })} /></div>
           {!desktop() && <IconAction className="art-toggle" icon={PanelRight} label="Toggle artwork panel" onClick={() => run(change(current => ({ ...current, settings: { ...current.settings, artwork: !art } })))} />}
           {screen !== 'today' && messages}
-          <Suspense fallback={<div className="page-skeleton" />}>
+          <div key={screen} className="screen-content"><Suspense fallback={<div className="page-skeleton" />}>
               {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner taskProgress={(task, date) => setOverlay({ kind: 'task-progress', task, date })} openJournal={() => go('journal')} messages={messages} added={added} range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => { setPhotoDate(date); go('progress'); }} /></motion.div>}
               {screen === 'journal' && <motion.div key="journal" {...pageMotion}><JournalPage initialDate={date} /></motion.div>}
               {screen === 'progress' && <Progress key="progress" initialPhoto={photoDate} taskProgress={task => setOverlay({ kind: 'task-progress', task, date: today })} />}
               {screen === 'insights' && <Insights key="insights" />}
               {screen === 'settings' && <Settings key="settings" install={() => run(install())} installed={installed} />}
-          </Suspense>
+          </Suspense></div>
           {!showArt && <DailyQuote date={journalDate} />}
         </main>
         {showArt && <ArtworkPanel mood={screen === 'journal' ? 'settings' : screen} date={journalDate} />}

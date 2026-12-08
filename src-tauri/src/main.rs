@@ -3,6 +3,7 @@
 use serde::Deserialize;
 use std::{
     collections::HashMap,
+    io::Write,
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -34,6 +35,77 @@ fn set_reminders(reminders: Vec<Reminder>, queue: tauri::State<'_, Queue>) -> Re
     Ok(())
 }
 
+fn journal_folder_record(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
+    Ok(dir.join("journal-pdf-folder.txt"))
+}
+
+fn read_journal_folder(app: &AppHandle) -> Result<Option<std::path::PathBuf>, String> {
+    match std::fs::read_to_string(journal_folder_record(app)?) {
+        Ok(value) => Ok(Some(value.into())),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+fn journal_pdf_name(name: &str) -> bool {
+    let b = name.as_bytes();
+    b.len() == 22 && name.starts_with("Daybook-") && name.ends_with(".pdf")
+        && b[12] == b'-' && b[15] == b'-'
+        && b[8..18].iter().enumerate().all(|(i, value)| i == 4 || i == 7 || value.is_ascii_digit())
+}
+
+#[tauri::command]
+fn journal_folder(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(read_journal_folder(&app)?.and_then(|folder| Some(folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy().into_owned())))
+}
+
+#[tauri::command]
+async fn choose_journal_folder(app: AppHandle) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(chosen) = app.dialog().file().blocking_pick_folder() else { return Ok(None); };
+        let path = chosen.into_path().map_err(|err| err.to_string())?;
+        let record = journal_folder_record(&app)?;
+        if let Some(parent) = record.parent() {
+            std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+        }
+        std::fs::write(record, path.to_string_lossy().as_bytes()).map_err(|err| err.to_string())?;
+        Ok(Some(path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()))
+    }).await.map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+fn disconnect_journal_folder(app: AppHandle) -> Result<(), String> {
+    match std::fs::remove_file(journal_folder_record(&app)?) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.to_string()),
+        _ => Ok(()),
+    }
+}
+
+#[tauri::command]
+async fn write_journal_pdf(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let name = request.headers().get("x-daybook-filename")
+        .and_then(|value| value.to_str().ok()).filter(|name| journal_pdf_name(name))
+        .ok_or("Invalid journal PDF filename.")?.to_owned();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("Expected a PDF.".into()); };
+    if !bytes.starts_with(b"%PDF-") || bytes.len() > 32_000_000 { return Err("Invalid journal PDF.".into()); }
+    let pdf = bytes.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let folder = read_journal_folder(&app)?.ok_or("Choose a PDF export folder first.")?;
+        let file = folder.join(name);
+        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|err| err.to_string())?.as_nanos();
+        let temporary = file.with_extension(format!("{}.{}.daybook-tmp", std::process::id(), stamp));
+        let mut output = std::fs::OpenOptions::new().write(true).create_new(true).open(&temporary).map_err(|err| err.to_string())?;
+        let result = output.write_all(&pdf);
+        drop(output);
+        if let Err(err) = result.and_then(|_| std::fs::rename(&temporary, &file)) {
+            let _ = std::fs::remove_file(temporary);
+            return Err(err.to_string());
+        }
+        Ok(())
+    }).await.map_err(|err| err.to_string())?
+}
+
 #[tauri::command]
 async fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
     let name = request.headers().get("x-daybook-filename")
@@ -44,6 +116,7 @@ async fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(
     let (label, extension) = match name.as_str() {
         "Daybook-backup.zip" => ("Daybook backup", "zip"),
         "Daybook-timelapse.gif" => ("GIF animation", "gif"),
+        pdf if journal_pdf_name(pdf) => ("Daybook daily notes", "pdf"),
         _ => return Err("Unsupported export type.".into()),
     };
     if bytes.len() > 300_000_000 {
@@ -145,7 +218,7 @@ fn main() {
         .plugin(tauri_plugin_sql::Builder::default()
             .add_migrations("sqlite:daybook.db", vec![migration]).build())
         .manage(queue.clone())
-        .invoke_handler(tauri::generate_handler![set_reminders, save_file])
+        .invoke_handler(tauri::generate_handler![set_reminders, save_file, journal_folder, choose_journal_folder, disconnect_journal_folder, write_journal_pdf])
         .on_webview_event(|webview, event| {
             if webview.label() != "main" { return; }
             if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {

@@ -5,10 +5,11 @@ import { desktop } from './platform';
 import './theme.css';
 import './layout.css';
 import './screens.css';
-import '@fontsource-variable/newsreader';
-import '@fontsource-variable/newsreader/wght-italic.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import './paper.css';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/dm-sans';
+import './pulse.css';
 
 if (!desktop() && !Capacitor.isNativePlatform() && import.meta.env.PROD && 'serviceWorker' in navigator) {
   const worker = new URL('../sw.js', location.href);

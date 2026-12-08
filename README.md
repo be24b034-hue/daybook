@@ -13,13 +13,17 @@ A private planner for what you need to do and what you want to remember. Daybook
 
 The Windows installers are unsigned. If SmartScreen appears, choose **More info → Run anyway**. For the APK, open the download on Android and allow installation from your browser or file manager when prompted. To install the web app, open it in Chrome and choose **Install app** or **Add to Home screen**. The first PWA launch needs internet so the app can cache its files.
 
+## Daily notes and PDFs
+
+Open **Journal**, then expand **PDF export** and choose a folder in the Windows app or a supported desktop browser such as Chrome or Edge. Writing updates that date’s `Daybook-YYYY-MM-DD.pdf`. If the browser asks for renewed access, choose **Reconnect folder**. Use **Export PDF** for an individual note on other devices. ZIP backups include saved notes, task history, and photos.
+
 ## Features
 
 - Today, Tomorrow and Later, with natural-language quick entry, recurring tasks, drag-to-reorder, and carry-over
 - Daily goals, streaks, a photo calendar with comparison and GIF export, a Pomodoro timer, and daily review
-- Light and dark paper themes, twelve landscape photographs, and a rotating selection of short quotes on focus and consistency
+- Light and dark modes with Sunset, Lime, and Rose palettes, twelve landscape photographs, and a rotating selection of short quotes
 - Task timelines with dated notes, completion history, and multiple photos per day
-- A private daily journal with searchable entries, local drafts, and ZIP backup for entries, task history, and photos
+- Daily notes with automatic local saving, search, and PDF exports to a connected folder
 - Windows tray quick add, startup, reminders, and frameless window with size and position persistence
 
 On Windows, **Ctrl+Shift+Space** opens quick add and **Ctrl+K** opens the command palette. **Ctrl+N** opens the full task editor. **Ctrl+1/2/3** change planner ranges. Use **← / →** to turn pages, **Space** to check the focused task, **Ctrl+P** to choose a photo, and **Ctrl+\** to toggle artwork.

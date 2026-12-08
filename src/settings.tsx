@@ -53,6 +53,12 @@ export default function Settings({ install, installed }: { install: () => void; 
     <div className="settings-grid">
       <Card className="settings-card appearance-card">
         <h2>Appearance</h2>
+        <div className="palette-control" aria-label="Color palette">
+          {(['sunset', 'lime', 'coral'] as const).map((palette) => <button key={palette} type="button" data-color={palette}
+            aria-pressed={(settings.palette ?? 'sunset') === palette} onClick={() => run(save({ palette }))}>
+            <span aria-hidden="true" />{{ sunset: 'Sunset', lime: 'Lime', coral: 'Rose' }[palette]}
+          </button>)}
+        </div>
         <div className="theme-radios" aria-label="Theme">{appearance.map(({ id, name }) => <label key={id}><input type="radio" name="theme" checked={id === settings.theme} onChange={() => run(save({ theme: id }))} />{name}</label>)}</div>
         <Toggle title="Artwork panel" icon={PanelTop} checked={settings.artwork !== false} onChange={value => run(save({ artwork: value }))} />
         <SettingRow icon={ImagePlus} title="Choose my own images" detail="" color="" onClick={() => artworkInput.current?.click()} />

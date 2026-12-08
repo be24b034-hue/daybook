@@ -1,9 +1,10 @@
-@import '@fontsource-variable/newsreader';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/dm-sans';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @font-face{font-family:Inter;src:url('/inter.woff2') format('woff2');font-display:swap}
-:root{--paper:#F4F1EA;--ink:#1B1A17;--red:#D9381E;--line:#1B1A172E;--faint:#575348;--serif:'Newsreader Variable',Georgia,serif;--mono:'IBM Plex Mono',monospace}
+:root{--paper:#fff9f6;--ink:#351c1c;--red:#aa3a24;--line:#954f432e;--faint:#785957;--serif:'Space Grotesk Variable',system-ui,sans-serif;--mono:'IBM Plex Mono',monospace}
 *{box-sizing:border-box}
-html{background:var(--paper);color:var(--ink);scroll-behavior:smooth;font:16px/1.6 Inter,sans-serif}
+html{background:var(--paper);color:var(--ink);scroll-behavior:smooth;font:16px/1.6 'DM Sans Variable',system-ui,sans-serif}
 body{margin:0}
 body::before{content:'';position:fixed;inset:0;background:url('/paper-tooth.webp');opacity:.09;mix-blend-mode:multiply;pointer-events:none;z-index:-1}
 a{color:inherit;text-underline-offset:4px}
@@ -52,3 +53,11 @@ ol.installation-note{padding-left:20px}
 .cover-copy p{max-width:44ch;margin:15px auto 23px}
 .cover .download-actions{justify-content:center}.product{width:min(100%,830px);padding:0}
 @media(max-width:630px){.cover{padding:45px 0 32px;gap:26px}.cover h1{font-size:clamp(47px,12vw,67px)}}
+
+body{background:radial-gradient(ellipse at 50% 11%,#ffdfd2,transparent 53%)}
+h1,h2,.brand{font-weight:700}
+.cover h1{font-size:clamp(47px,7vw,102px)}
+.button{border-radius:12px;font-weight:700}
+.button.primary{background:#a43b27;border-color:#a43b27;color:white}
+.button.primary:hover{background:#852f20}
+.product .laptop{border:6px solid #382322;border-radius:23px;overflow:hidden;box-shadow:0 22px 70px #9b4e4429}
