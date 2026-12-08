@@ -3,7 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { isTauri, invoke } from '@tauri-apps/api/core';
 import { Capacitor } from '@capacitor/core';
 import type Database from '@tauri-apps/plugin-sql';
-import { defaults, fresh, id, validDay, taskPhotoNames, type Data } from './model';
+import { defaults, fresh, id, validDay, attachmentNames, notePageStyles, notePageColors, type Data } from './model';
 
 type Snapshot = { key: string; data: Data };
 type Photo = { id: string; image: Blob };
@@ -123,9 +123,9 @@ export async function exportBackup(data: Data) {
     entries['photos/' + filename] = new Uint8Array(await photo.arrayBuffer());
     manifest.days[date].photo = filename;
   }
-  for (const name of new Set(data.tasks.flatMap(taskPhotoNames))) {
+  for (const name of new Set(attachmentNames(data))) {
     const photo = await getPhoto(name);
-    if (!photo) throw new Error('A task photo is missing. The backup was not exported.');
+    if (!photo) throw new Error('An attached image is missing. The backup was not exported.');
     entries['photos/' + name] = new Uint8Array(await photo.arrayBuffer());
   }
   entries['daybook.json'] = strToU8(JSON.stringify(manifest));
@@ -166,7 +166,13 @@ export async function importBackup(source: File) {
   if (data.documents !== undefined && (!Array.isArray(data.documents) || data.documents.some(note =>
     !note || typeof note.id !== 'string' || !/^[a-z0-9]{1,30}$/i.test(note.id) ||
     typeof note.title !== 'string' || note.title.length > 70 || typeof note.body !== 'string' ||
-    note.body.length > 20000 || !validDay(note.day)) || new Set(data.documents.map(note => note.id)).size !== data.documents.length)) {
+    note.body.length > 20000 || !validDay(note.day) ||
+    (note.paper !== undefined && !notePageStyles.includes(note.paper)) ||
+    (note.tone !== undefined && !notePageColors.includes(note.tone)) ||
+    (note.images !== undefined && (!Array.isArray(note.images) || note.images.some(image =>
+      !image || typeof image.id !== 'string' || typeof image.name !== 'string' ||
+      !Number.isFinite(image.width) || image.width < 25 || image.width > 100) ||
+      new Set(note.images.map(image => image.id)).size !== note.images.length))) || new Set(data.documents.map(note => note.id)).size !== data.documents.length)) {
     throw new Error('Invalid standalone notes in backup.');
   }
   data.settings = { ...defaults, ...data.settings, lock: false, onboarded: true };
@@ -192,6 +198,19 @@ export async function importBackup(source: File) {
         if (!validDay(date)) throw new Error('Invalid task progress date in backup.');
         return [date, restoreNames(names)];
       }));
+    }
+  }
+  for (const note of data.documents ?? []) {
+    if (!note.images?.length) continue;
+    for (const image of note.images) {
+      if (!photoPath.test('photos/' + image.id) || !files['photos/' + image.id]) throw new Error('A note image is missing from the backup.');
+      const existing = restored.get(image.id);
+      if (existing) { image.id = existing; continue; }
+      const name = id() + '.jpg';
+      const bytes = files['photos/' + image.id];
+      restored.set(image.id, name);
+      images.push({ id: name, image: new Blob([Uint8Array.from(bytes).buffer], { type: 'image/jpeg' }) });
+      image.id = name;
     }
   }
   for (const day of Object.values(data.days)) {

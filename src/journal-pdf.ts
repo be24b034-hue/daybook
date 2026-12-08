@@ -1,9 +1,13 @@
 import { jsPDF } from 'jspdf';
+import type { NoteDocument, NoteImage } from './model';
 
 const width = 595, height = 842, margin = 55, lineHeight = 19;
 const bodySize = 12;
 
-export function journalPdf(day: string, note: string, title = 'Daily notes'): Uint8Array<ArrayBuffer> {
+type PdfOptions = { paper?: NoteDocument['paper']; tone?: NoteDocument['tone']; images?: (NoteImage & { bytes: Uint8Array })[] };
+const paperColors = { system: '#ffffff', ivory: '#f7f1e0', sage: '#e6eddf', rose: '#f5e6e1' };
+
+export function journalPdf(day: string, note: string, title = 'Daily notes', options: PdfOptions = {}): Uint8Array<ArrayBuffer> {
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
   pdf.setProperties({ title: 'Daybook · ' + day, subject: title });
   const canvas = document.createElement('canvas');
@@ -51,6 +55,18 @@ export function journalPdf(day: string, note: string, title = 'Daily notes'): Ui
   }
 
   function header(page: number) {
+    pdf.setFillColor(paperColors[options.tone ?? 'system']).rect(0, 0, width, height, 'F');
+    pdf.setDrawColor('#cecfc2').setLineWidth(.28);
+    if (options.paper === 'ruled' || options.paper === 'grid') {
+      for (let y = 154; y < height - 64; y += lineHeight) pdf.line(margin, y, width - margin, y);
+      if (options.paper === 'grid') for (let x = margin; x <= width - margin; x += lineHeight) pdf.line(x, 135, x, height - 68);
+    }
+    if (options.paper === 'dots') {
+      pdf.setFillColor('#b5b8aa');
+      for (let y = 154; y < height - 64; y += lineHeight) {
+        for (let x = margin; x <= width - margin; x += lineHeight) pdf.circle(x, y, .55, 'F');
+      }
+    }
     pdf.setFillColor('#b6c33b').roundedRect(margin, 49, 31, 6, 3, 3, 'F');
     const heading = page === 1 ? title : title + ', continued';
     const size = Math.min(30, Math.floor(30 * safeLineWidth / Math.max(1, measure(heading, 30, true))));
@@ -66,6 +82,18 @@ export function journalPdf(day: string, note: string, title = 'Daily notes'): Ui
     if (y > height - 68) { pdf.addPage(); header(++page); y = 149; }
     draw(line, y, bodySize, '#22241d');
     y += lineHeight;
+  }
+  for (const image of options.images ?? []) {
+    const props = pdf.getImageProperties(image.bytes);
+    const requested = (width - margin * 2) * image.width / 100;
+    const scale = Math.min(requested / props.width, (height - 235) / props.height);
+    const imgWidth = props.width * scale;
+    const imgHeight = props.height * scale;
+    if (y + imgHeight + 25 > height - 68) { pdf.addPage(); header(++page); y = 149; }
+    pdf.addImage(image.bytes, 'JPEG', margin, y, imgWidth, imgHeight);
+    y += imgHeight + 13;
+    draw(image.name.slice(0, 65), y, 9, '#55594a');
+    y += 22;
   }
   return new Uint8Array(pdf.output('arraybuffer'));
 }

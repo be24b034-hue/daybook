@@ -15,7 +15,7 @@ The Windows installers are unsigned. If SmartScreen appears, choose **More info 
 
 ## Class notes, daily notes and PDFs
 
-Create titled documents in **Notes** for class notes and other writing independent of the calendar. Use formatting, preview, search, pin, duplicate, delete, and export each document separately.
+Create titled documents in **Notes** for class notes and other writing independent of the calendar. Use formatting, preview, search, pin, duplicate, and export each document separately. Choose plain, ruled, grid, or dotted paper, switch paper colors, and paste or upload resizable images. Exports and backups include those images.
 
 Open **Journal**, then expand **PDF export** and choose a folder in the Windows app or a supported desktop browser such as Chrome or Edge. Writing updates that date’s `Daybook-YYYY-MM-DD.pdf`. Each titled sticky note also gets an individual PDF. Renaming a sticky updates its filename. Use the note toolbar for titles, pins, paper colors, checklists, copies, and PDF export. If the browser asks for renewed access, choose **Reconnect folder**. Use **Export PDF** for an individual note on other devices. ZIP backups include saved notes, task history, and photos.
 

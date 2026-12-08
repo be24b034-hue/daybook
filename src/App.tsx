@@ -226,7 +226,7 @@ function Journal() {
           </Suspense></div>
           {!showArt && screen !== 'notes' && <DailyQuote date={journalDate} />}
         </main>
-        {showArt && <ArtworkPanel mood={screen === 'journal' || screen === 'notes' ? 'settings' : screen} date={journalDate} />}
+        {showArt && <ArtworkPanel mood={screen === 'journal' ? 'settings' : screen} date={journalDate} />}
         <nav className="mobile-nav" aria-label="Mobile navigation">
           {navigation.map(({ id, name, Icon }, index) => <div className="mobile-nav-slot" key={id} style={{ gridColumn: index + 1 }}>
             <NavItem mobile Icon={Icon} name={name} active={screen === id && (id !== 'today' || (date === today && range !== 'Later'))} onClick={() => { if (id === 'today') pickRange('Today'); go(id); }} /></div>)}

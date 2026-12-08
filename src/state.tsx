@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { deletePhoto, importBackup, preparePhoto, putPhoto, read, replace, write } from './data';
-import { fresh, key, setDay, streaks, taskPhotoNames, type Data } from './model';
+import { fresh, key, setDay, streaks, attachmentNames, type Data, type NoteDocument } from './model';
 
 export const journalDraftKey = 'daybook-journal-drafts';
 export const stickyDraftPrefix = 'daybook-sticky-draft:';
@@ -10,6 +10,7 @@ type Toast = { id: string; message: string; action?: () => void; label: string }
 type Store = {
   data: Data; today: string; celebrate: number; toasts: Toast[]; dismissToast: (id: string) => void; notice: (message: string, action?: () => void, label?: string) => void;
   change: (fn: (data: Data) => Data) => Promise<void>;
+  addDocumentImages: (documentId: string, files: File[]) => Promise<NoteDocument | undefined>;
   addTaskPhotos: (taskId: string, date: string, files: File[]) => Promise<void>;
   removeTaskPhoto: (taskId: string, name: string, date?: string) => Promise<void>;
   removeDailyPhoto: (date: string) => Promise<void>;
@@ -46,8 +47,8 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
     const streak = streaks(next, key());
     const award = [7, 30, 100].includes(streak.current) && !next.milestones.includes(streak.current);
     const saved = { ...next, best: streak.best, milestones: award ? [...next.milestones, streak.current] : next.milestones };
-    const removed = new Set(ref.current.tasks.flatMap(taskPhotoNames));
-    for (const task of saved.tasks) for (const name of taskPhotoNames(task)) removed.delete(name);
+    const removed = new Set(attachmentNames(ref.current));
+    for (const name of attachmentNames(saved)) removed.delete(name);
     await write(saved);
     ref.current = saved;
     setData(saved);
@@ -87,6 +88,24 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
     await commit(setDay(ref.current, date, { photo: undefined }));
     await deletePhoto(previous);
   });
+  const addDocumentImages = async (documentId: string, files: File[]) => {
+    let updated: NoteDocument | undefined;
+    await enqueue(async () => {
+      const current = ref.current;
+      const note = current.documents?.find(item => item.id === documentId);
+      if (!note || !files.length) return;
+      const images = [];
+      try {
+        for (const file of files) images.push({ id: await putPhoto(await preparePhoto(file)), name: file.name, width: 100 });
+        updated = { ...note, images: [...(note.images ?? []), ...images] };
+        await commit({ ...current, documents: current.documents?.map(item => item.id === documentId ? updated! : item) });
+      } catch (error) {
+        await Promise.allSettled(images.map(image => deletePhoto(image.id)));
+        throw error;
+      }
+    });
+    return updated;
+  };
   const addTaskPhotos = (taskId: string, date: string, files: File[]) => enqueue(async () => {
     const current = ref.current;
     const task = current.tasks.find(item => item.id === taskId);
@@ -129,7 +148,7 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
   });
   if (error) return <div className="boot-error">Daybook couldn’t open its local journal. Check that this browser allows local storage and reload.</div>;
   if (!data) return loading;
-  return <Context.Provider value={{ data, today, celebrate, toasts, dismissToast, notice, change, attach, removeDailyPhoto, addTaskPhotos, removeTaskPhoto, restore, clear }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ data, today, celebrate, toasts, dismissToast, notice, change, attach, removeDailyPhoto, addDocumentImages, addTaskPhotos, removeTaskPhoto, restore, clear }}>{children}</Context.Provider>;
 }
 function clearJournalDrafts() {
   try {

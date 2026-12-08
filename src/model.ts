@@ -16,11 +16,20 @@ export type Settings = {
   palette?: 'studio' | 'ink' | 'clay';
   sound?: boolean;
 };
-export type NoteDocument = { id: string; title: string; body: string; day: DayKey; pinned?: boolean };
+export const notePageStyles = ['plain', 'ruled', 'grid', 'dots'] as const;
+export const notePageColors = ['system', 'ivory', 'sage', 'rose'] as const;
+export type NoteImage = { id: string; name: string; width: number };
+export type NoteDocument = {
+  paper?: typeof notePageStyles[number]; tone?: typeof notePageColors[number]; images?: NoteImage[];
+  id: string; title: string; body: string; day: DayKey; pinned?: boolean };
 export type Data = { version: 1; documents?: NoteDocument[]; tasks: Task[]; days: Record<DayKey, Day>; categories: Category[]; settings: Settings;
   favourites: number[]; sessions: { id: string; task?: string; date: DayKey; minutes: number }[];
   best: number; milestones: number[];
 };
+export const attachmentNames = (data: Data) => [
+  ...data.tasks.flatMap(taskPhotoNames),
+  ...(data.documents ?? []).flatMap(note => (note.images ?? []).map(image => image.id)),
+];
 export const defaults: Settings = {
   name: '', goal: 3, onboarded: false, theme: 'dark', accent: 0, threshold: 80,
   photoRequired: false, freeze: false, weekStart: 1, lock: false, morning: '', evening: '', photoReminder: '', artwork: true, sound: false,

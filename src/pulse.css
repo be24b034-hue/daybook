@@ -173,3 +173,21 @@ h1,h2,h3,.wordmark,.brand {font-weight:700}
  .app-shell[data-doodles=true] .main-area::before{display:none}
  .app-shell[data-doodles=true] .main-area::after{width:125px;height:170px;bottom:78px;opacity:.07}
 }
+
+.notes-page-options{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.75rem}
+.notes-page-options label{display:flex;align-items:center;gap:5px}
+.notes-page-options select{max-width:100%;padding:6px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px}
+.document-sheet{--ink-line:var(--line);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.document-sheet[data-tone=ivory]{background-color:#f7f1e0;color:#2b271a;--ink-line:#695a3340}
+.document-sheet[data-tone=sage]{background-color:#e6eddf;color:#273429;--ink-line:#50614f42}
+.document-sheet[data-tone=rose]{background-color:#f5e6e1;color:#382624;--ink-line:#6a473840}
+.document-sheet textarea,.document-sheet .note-preview{background:transparent;color:inherit;border:0;border-radius:0;min-height:285px;padding:12px;font-size:16px;line-height:26px}
+.document-sheet textarea::placeholder{color:currentColor;opacity:.65}
+.document-sheet[data-paper=ruled]{background-image:repeating-linear-gradient(transparent 0 25px,var(--ink-line) 25px 26px);background-position:0 11px}
+.document-sheet[data-paper=grid]{background-image:linear-gradient(to right,var(--ink-line) 1px,transparent 1px),linear-gradient(to bottom,var(--ink-line) 1px,transparent 1px);background-size:26px 26px;background-position:12px 11px}
+.document-sheet[data-paper=dots]{background-image:radial-gradient(var(--ink-line) 1px,transparent 1px);background-size:18px 18px}
+.document-picture{margin:12px;padding:8px;border-radius:7px;background:var(--panel);color:var(--text);border:1px solid var(--line)}
+.document-picture img{display:block;width:100%;height:auto;border-radius:4px}
+.document-picture figcaption,.document-picture label{display:flex;align-items:center;gap:6px;font-size:.72rem;flex-wrap:wrap}
+.document-picture figcaption{margin-top:6px}
+.document-picture label input{max-width:105px}
