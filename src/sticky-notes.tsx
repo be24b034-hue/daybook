@@ -1,3 +1,4 @@
+import {papers as paperStyles} from './note-style';
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Download, ListChecks, Pin, Plus, StickyNote, Trash2 } from 'lucide-react';
 import { id, type Day, type Sticky } from './model';
@@ -121,7 +122,7 @@ function StickyCard({ note, index, autoFocus, save, duplicate, download }: {
       onBlur={() => persist.current()} onChange={event => update({ text: event.target.value })} />}
     {draft.checklist && <Action variant="quiet" onClick={() => setRows([...rows, { checked: false, text: '' }])}>Add checklist item</Action>}
     <div className="sticky-papers" aria-label="Paper color">{papers.map(paper => <button key={paper} type="button" data-paper={paper}
-      title={paper} aria-label={paper + ' paper'} aria-pressed={(draft.paper ?? 'cream') === paper} onClick={() => update({ paper })} />)}</div>
+      title={paperStyles[paper].name} aria-label={paperStyles[paper].name + ' paper'} aria-pressed={(draft.paper ?? 'cream') === paper} onClick={() => update({ paper })} />)}</div>
     {confirm && <div className="sticky-confirm">
       <Action onClick={() => run(remove())} disabled={deleting}>Delete note</Action>
       <Action variant="quiet" onClick={() => setConfirm(false)} disabled={deleting}>Keep</Action>

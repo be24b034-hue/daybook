@@ -9,11 +9,11 @@ import {
 } from './journal-files';
 
 type FolderState = { name: string | null; ready: boolean };
-type ExportFile = { day: string; name: string; text: string; title?: string; previous?: string; document?: NoteDocument };
+type ExportFile = { day: string; name: string; text: string; title?: string; previous?: string; stickyPaper?: Sticky['paper']; document?: NoteDocument };
 let writes: Promise<void> = Promise.resolve();
 const daily = (day: string, text: string): ExportFile => ({ day, name: journalPdfName(day), text });
 const sticky = (day: string, note: Sticky, previous?: Sticky): ExportFile => ({
-  day, text: note.text, title: note.title?.trim() || 'Note', name: stickyPdfName(day, note),
+  day, stickyPaper: note.paper ?? 'cream', text: note.text, title: note.title?.trim() || 'Note', name: stickyPdfName(day, note),
   previous: previous && stickyPdfName(day, previous),
 });
 const documentFile = (note: NoteDocument, previous?: NoteDocument): ExportFile => ({
@@ -29,7 +29,7 @@ async function createPdf(file: ExportFile) {
     if (!photo) throw new Error('An image is missing from this note.');
     return { ...image, bytes: new Uint8Array(await photo.arrayBuffer()) };
   }));
-  return journalPdf(file.day, file.text, file.title, { font: file.document?.font, ink: file.document?.ink, tone: file.document?.tone, paper: file.document?.paper, images });
+  return journalPdf(file.day, file.text, file.title, { stickyPaper:file.stickyPaper, font: file.document?.font, ink: file.document?.ink, tone: file.document?.tone, paper: file.document?.paper, images });
 }
 
 export function useJournalPdf() {

@@ -284,3 +284,40 @@ h1,h2,h3,.wordmark,.brand {font-weight:700}
 .progress-confirm { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .progress-confirm p { flex-basis:100%; }
 .task-photo-timeline .photo-remove,.photo-delete-options button { min-height:40px; padding:5px 9px; }
+.note-formatting { align-items:center; gap:4px; border-radius:12px; background:var(--panel); padding:5px; }
+.note-formatting .action { min-height:36px; gap:5px; }
+.note-formatting .action svg { width:15px; }
+.note-formatting .action[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); }
+.paper-picker { display:inline-flex; align-items:center; gap:4px; padding-inline:6px; }
+.paper-picker span { width:13px; height:13px; border-radius:3px; }
+.paper-picker select { color:var(--text); background:var(--panel); border:0; font-size:.8rem; min-height:35px; }
+.rich-body mark,.note-preview mark { background:#ffe185; color:#382d16; border-radius:2px; }
+:is(.rich-body,.note-preview) [data-block=sticky] {
+  width:fit-content; min-width:min(16ch,100%); max-width:100%; padding:14px 20px;
+  margin:8px 0; border-radius:2px 3px 10px 2px; color:#302820;
+  box-shadow:1px 3px 3px #0002; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+:is(.sticky-card,[data-block=sticky])[data-paper=cream] {
+  background-color:#edcf98; border-color:#b68b53; color:#3e2c1c;
+  background-image:radial-gradient(ellipse at 0 100%,#89502063,transparent 34%),radial-gradient(ellipse at 98% 0%,#ab6a2963,transparent 30%);
+  box-shadow:inset 0 0 7px #75411855,1px 3px 4px #0002;
+}
+:is(.sticky-card,[data-block=sticky])[data-paper=mint] {
+  color:#263925;background-color:#dce6cc;background-image:linear-gradient(100deg,#93ae7640,transparent 14%);
+  border-left:4px solid #8a9c74;
+}
+:is(.sticky-card,[data-block=sticky])[data-paper=rose] {
+  color:#452e31;background-color:#f0d1cf;background-image:repeating-linear-gradient(transparent 0 25px,#a6686d27 25px 26px);
+}
+:is(.sticky-card,[data-block=sticky])[data-paper=stone] {
+  color:#32352e;background-color:#deddd5;background-image:linear-gradient(#6c756f26 1px,transparent 1px),linear-gradient(90deg,#6c756f26 1px,transparent 1px);
+  background-size:12px 12px;
+}
+.rich-body .ProseMirror p[data-block=sticky],.note-preview p[data-block=sticky] {
+  margin-block:10px;
+  min-height:58px;
+}
+:is(.rich-body,.note-preview) [data-block=sticky][data-paper=cream] {
+  border-inline-start:2px solid #9b693c;
+  border-radius:7px 2px 11px 3px;
+}
