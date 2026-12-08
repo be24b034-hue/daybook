@@ -11,7 +11,7 @@ export type Settings = {
   threshold: number; photoRequired: boolean; freeze: boolean; weekStart: number; lock: boolean;
   morning: string; evening: string; photoReminder: string;
   artwork?: boolean;
-  palette?: 'sunset' | 'lime' | 'coral';
+  palette?: 'studio' | 'ink' | 'clay';
   sound?: boolean;
 };
 export type Data = { version: 1; tasks: Task[]; days: Record<DayKey, Day>; categories: Category[]; settings: Settings;

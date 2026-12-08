@@ -30,13 +30,13 @@ export function journalPdf(day: string, note: string): Uint8Array<ArrayBuffer> {
   });
 
   function header(page: number) {
-    pdf.setFillColor('#e96a48').roundedRect(margin, 49, 31, 6, 3, 3, 'F');
-    pdf.setTextColor('#351c1c').setFont('helvetica', 'bold').setFontSize(30);
+    pdf.setFillColor('#b6c33b').roundedRect(margin, 49, 31, 6, 3, 3, 'F');
+    pdf.setTextColor('#22241d').setFont('helvetica', 'bold').setFontSize(30);
     pdf.text(page === 1 ? 'Daily notes' : 'Daily notes, continued', margin, 95);
-    pdf.setTextColor('#785957').setFont('helvetica', 'normal').setFontSize(11);
+    pdf.setTextColor('#55594a').setFont('helvetica', 'normal').setFontSize(11);
     pdf.text('DAYBOOK   /   ' + day, margin, 117);
     pdf.text(String(page), width - margin, height - 41, { align: 'right' });
-    pdf.setTextColor('#351c1c').setFontSize(bodySize);
+    pdf.setTextColor('#22241d').setFontSize(bodySize);
   }
   let page = 1, y = 149;
   header(page);
@@ -50,7 +50,7 @@ export function journalPdf(day: string, note: string): Uint8Array<ArrayBuffer> {
       ctx = canvas.getContext('2d')!;
       ctx.scale(3, 3);
       ctx.font = bodySize + 'px Arial, sans-serif';
-      ctx.fillStyle = '#351c1c';
+      ctx.fillStyle = '#22241d';
       ctx.fillText(line, 1, 15);
       pdf.addImage(canvas.toDataURL('image/png'), 'PNG', margin - 1, y - 15, lineWidth, 25);
       canvas.width = 1;

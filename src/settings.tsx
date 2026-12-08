@@ -54,9 +54,9 @@ export default function Settings({ install, installed }: { install: () => void; 
       <Card className="settings-card appearance-card">
         <h2>Appearance</h2>
         <div className="palette-control" aria-label="Color palette">
-          {(['sunset', 'lime', 'coral'] as const).map((palette) => <button key={palette} type="button" data-color={palette}
-            aria-pressed={(settings.palette ?? 'sunset') === palette} onClick={() => run(save({ palette }))}>
-            <span aria-hidden="true" />{{ sunset: 'Sunset', lime: 'Lime', coral: 'Rose' }[palette]}
+          {(['studio', 'ink', 'clay'] as const).map((palette) => <button key={palette} type="button" data-color={palette}
+            aria-pressed={(settings.palette === 'ink' || settings.palette === 'clay' ? settings.palette : 'studio') === palette} onClick={() => run(save({ palette }))}>
+            <span aria-hidden="true" />{{ studio: 'Studio', ink: 'Ink', clay: 'Clay' }[palette]}
           </button>)}
         </div>
         <div className="theme-radios" aria-label="Theme">{appearance.map(({ id, name }) => <label key={id}><input type="radio" name="theme" checked={id === settings.theme} onChange={() => run(save({ theme: id }))} />{name}</label>)}</div>

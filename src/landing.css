@@ -2,7 +2,7 @@
 @import '@fontsource-variable/dm-sans';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @font-face{font-family:Inter;src:url('/inter.woff2') format('woff2');font-display:swap}
-:root{--paper:#fff9f6;--ink:#351c1c;--red:#aa3a24;--line:#954f432e;--faint:#785957;--serif:'Space Grotesk Variable',system-ui,sans-serif;--mono:'IBM Plex Mono',monospace}
+:root{--paper:#f7f7f2;--ink:#22241d;--red:#526117;--line:#3b463b2e;--faint:#55594a;--serif:'Space Grotesk Variable',system-ui,sans-serif;--mono:'IBM Plex Mono',monospace}
 *{box-sizing:border-box}
 html{background:var(--paper);color:var(--ink);scroll-behavior:smooth;font:16px/1.6 'DM Sans Variable',system-ui,sans-serif}
 body{margin:0}
@@ -54,10 +54,10 @@ ol.installation-note{padding-left:20px}
 .cover .download-actions{justify-content:center}.product{width:min(100%,830px);padding:0}
 @media(max-width:630px){.cover{padding:45px 0 32px;gap:26px}.cover h1{font-size:clamp(47px,12vw,67px)}}
 
-body{background:radial-gradient(ellipse at 50% 11%,#ffdfd2,transparent 53%)}
+body{background:var(--paper)}
 h1,h2,.brand{font-weight:700}
 .cover h1{font-size:clamp(47px,7vw,102px)}
 .button{border-radius:12px;font-weight:700}
-.button.primary{background:#a43b27;border-color:#a43b27;color:white}
-.button.primary:hover{background:#852f20}
-.product .laptop{border:6px solid #382322;border-radius:23px;overflow:hidden;box-shadow:0 22px 70px #9b4e4429}
+.button.primary{background:#23251f;border-color:#23251f;color:white}
+.button.primary:hover{background:#363b2c}
+.product .laptop{border:6px solid #272a23;border-radius:23px;overflow:hidden;box-shadow:0 22px 70px #20261e20}

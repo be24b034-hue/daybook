@@ -86,8 +86,8 @@ function Journal() {
     const style = (system?: boolean) => {
       const useDark = data.settings.theme === 'dark' || data.settings.theme === 'system' && system;
       document.documentElement.dataset.theme = useDark ? 'dark' : 'light';
-      document.documentElement.dataset.palette = data.settings.palette ?? 'sunset';
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', useDark ? '#181313' : '#fff9f6');
+      document.documentElement.dataset.palette = data.settings.palette === 'ink' || data.settings.palette === 'clay' ? data.settings.palette : 'studio';
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', useDark ? '#191a18' : '#f7f7f2');
     };
     const media = matchMedia('(prefers-color-scheme: dark)');
     const listener = () => style(media.matches);

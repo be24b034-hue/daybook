@@ -21,7 +21,7 @@ Open **Journal**, then expand **PDF export** and choose a folder in the Windows 
 
 - Today, Tomorrow and Later, with natural-language quick entry, recurring tasks, drag-to-reorder, and carry-over
 - Daily goals, streaks, a photo calendar with comparison and GIF export, a Pomodoro timer, and daily review
-- Light and dark modes with Sunset, Lime, and Rose palettes, twelve landscape photographs, and a rotating selection of short quotes
+- Light and dark modes with Studio, Ink, and Clay palettes, twelve landscape photographs, and a rotating selection of short quotes
 - Task timelines with dated notes, completion history, and multiple photos per day
 - Daily notes with automatic local saving, search, and PDF exports to a connected folder
 - Windows tray quick add, startup, reminders, and frameless window with size and position persistence
