@@ -191,3 +191,80 @@ h1,h2,h3,.wordmark,.brand {font-weight:700}
 .document-picture figcaption,.document-picture label{display:flex;align-items:center;gap:6px;font-size:.72rem;flex-wrap:wrap}
 .document-picture figcaption{margin-top:6px}
 .document-picture label input{max-width:105px}
+
+/* Whitespace groups related controls. Tint follows selection and interaction. */
+.settings-card, .profile-card, .week-start, .rail-calendar, .rail-streak,
+.photo-calendar, .photo-tools-card, .weekly-card, .completion-card, .heat-card,
+.category-card, .metric, .task-photo-timeline section, .page-epigraph {
+  border-top: 0;
+}
+.settings-grid { row-gap: 26px; }
+.settings-card h2 { margin-bottom: 8px; }
+.danger-card { border: 0; padding-inline: 0; }
+.setting-row, .toggle-row, .journal-index button, .progress-task-list button {
+  border-bottom: 0;
+  border-radius: 10px;
+  padding-inline: 9px;
+}
+.rail-grid button[data-selected=true],
+.segments button[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.segments .segment-indicator { display: none; }
+@media (hover: hover) {
+  :is(.setting-row, .toggle-row, .journal-index button, .progress-task-list button):enabled:hover {
+    background: var(--hover);
+  }
+}
+:is(.setting-row, .toggle-row, .journal-index button, .progress-task-list button):focus-visible {
+  background: var(--hover);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Opening a document gives the sheet the full window. All notes returns to navigation. */
+.app-shell:has(.notes-library.has-note) { display: block; }
+.app-shell:has(.notes-library.has-note) :is(.sidebar, .mobile-nav, .mobile-brand, .art-toggle),
+.notes-library.has-note > header, .notes-library.has-note .notes-index { display: none; }
+.app-shell:has(.notes-library.has-note) .main-area {
+  max-width: none;
+  padding: 12px clamp(12px, 3vw, 54px) 32px;
+}
+.main-area:has(.notes-library.has-note) .screen-content { max-width: none; width: 100%; }
+.notes-library .notes-columns { display: block; }
+.notes-back.action { display: inline-flex; margin-bottom: 9px; }
+.notes-workspace { min-width: 0; }
+.notes-library .notes-index { grid-template-columns: repeat(auto-fill,minmax(min(100%,220px),1fr)); }
+.notes-index input { grid-column: 1 / -1; }
+.notes-index button { min-height: 56px; background: var(--panel); }
+.notes-editor { grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; }
+.notes-editor > :not(.document-name,.document-tools) { grid-column: 1 / -1; }
+.notes-editor .document-name { border: 0; background: transparent; padding-inline: 0; }
+.document-tools { align-items: center; }
+.notes-page-options { padding: 8px 0; gap: 8px 16px; }
+.notes-page-options select { min-height: 34px; }
+.document-sheet { border-radius: 14px; }
+.document-sheet[data-tone=apricot] { background-color:#ffe8cf; color:#352717; --ink-line:#70553240; }
+.document-sheet[data-tone=lilac] { background-color:#eee4f1; color:#392d3b; --ink-line:#67536c40; }
+.document-sheet[data-font=Sans] { --page-type: var(--sans); }
+.document-sheet[data-font=Serif] { --page-type: 'Times New Roman',serif; }
+.document-sheet[data-font=Mono] { --page-type: 'Courier New',monospace; }
+.document-sheet :is(textarea,.note-preview,.note-preview h3) { font-family:var(--page-type); }
+.document-sheet :is(textarea,.note-preview) {
+  min-height: max(420px,calc(100dvh - 225px));
+  padding: 36px clamp(16px,calc((100% - 78ch)/2),22%);
+  font-size:17px;
+}
+.document-sheet[data-paper=ruled], .document-sheet[data-paper=grid] { background-position-y: 35px; }
+:root[data-theme=dark] .document-sheet[data-tone=system][data-ink=Mulberry] :is(textarea,.note-preview) {color:#efafcb;}
+:root[data-theme=dark] .document-sheet[data-tone=system][data-ink=Forest] :is(textarea,.note-preview) {color:#acdfba;}
+:root[data-theme=dark] .document-sheet[data-tone=system][data-ink=Sepia] :is(textarea,.note-preview) {color:#e9c5a1;}
+@media(max-width:760px){
+  .notes-page-options { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .notes-page-options label { justify-content:space-between; }
+  .notes-editor .document-name { font-size:24px; }
+  .document-sheet :is(textarea,.note-preview) { padding-inline:16px; }
+}

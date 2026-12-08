@@ -29,7 +29,7 @@ async function createPdf(file: ExportFile) {
     if (!photo) throw new Error('An image is missing from this note.');
     return { ...image, bytes: new Uint8Array(await photo.arrayBuffer()) };
   }));
-  return journalPdf(file.day, file.text, file.title, { tone: file.document?.tone, paper: file.document?.paper, images });
+  return journalPdf(file.day, file.text, file.title, { font: file.document?.font, ink: file.document?.ink, tone: file.document?.tone, paper: file.document?.paper, images });
 }
 
 export function useJournalPdf() {

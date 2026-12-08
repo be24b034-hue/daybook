@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Copy, FileText, ImagePlus, Pin, Plus, Trash2 } from 'lucide-react';
-import { id, notePageStyles, notePageColors, type NoteDocument } from './model';
+import { id, notePageStyles, notePageColors, noteFonts, noteInks, printInk, type NoteDocument } from './model';
 import { NoteFormatting, NotePreview } from './note-formatting';
 import { NotePicture } from './note-pictures';
 import { useJournalPdf } from './journal-export';
@@ -30,7 +30,7 @@ export default function NotesLibrary() {
     });
     if (previous && updated && (updated.body.trim() || previous.body.trim() || updated.images?.length || previous.images?.length) &&
       (updated.body !== previous.body || updated.title !== previous.title || updated.paper !== previous.paper ||
-        updated.tone !== previous.tone || updated.images !== previous.images)) {
+        updated.font !== previous.font || updated.ink !== previous.ink || updated.tone !== previous.tone || updated.images !== previous.images)) {
       pdf.autoDocument(updated, previous.body.trim() || previous.images?.length ? previous : undefined);
     }
   }
@@ -168,6 +168,12 @@ function DocumentEditor({ document, save, remove, duplicate, exportControls, exp
       <Action variant="quiet" onClick={() => setConfirm(false)}>Keep note</Action>
     </div>}
     <div className="notes-page-options">
+      <label>Typeface <select value={value.font ?? 'Sans'} onChange={event => update({ font: event.target.value as NoteDocument['font'] })}>
+        {noteFonts.map(font => <option key={font}>{font}</option>)}
+      </select></label>
+      <label>Text color <select value={value.ink ?? 'Auto'} onChange={event => update({ ink: event.target.value as NoteDocument['ink'] })}>
+        {noteInks.map(ink => <option key={ink}>{ink}</option>)}
+      </select></label>
       <label>Page style <select aria-label="Page style" value={value.paper ?? 'plain'} onChange={event => update({ paper: event.target.value as NoteDocument['paper'] })}>
         {notePageStyles.map(style => <option key={style} value={style}>{style[0].toUpperCase() + style.slice(1)}</option>)}
       </select></label>
@@ -179,7 +185,7 @@ function DocumentEditor({ document, save, remove, duplicate, exportControls, exp
         onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; run(attach(files)); }} />
     </div>
     <NoteFormatting input={input} text={value.body} update={body => update({ body })} preview={preview} toggle={() => setPreview(!preview)} />
-    <div className="document-sheet" data-paper={value.paper ?? 'plain'} data-tone={value.tone ?? 'system'}>
+    <div className="document-sheet" data-font={value.font ?? 'Sans'} data-ink={value.ink ?? 'Auto'} style={{ color: value.ink && value.ink !== 'Auto' ? printInk[value.ink] : undefined }} data-paper={value.paper ?? 'plain'} data-tone={value.tone ?? 'system'}>
       {preview ? <NotePreview text={value.body} /> : <textarea ref={input} aria-label="Note body" value={value.body} maxLength={20000}
         placeholder="Start writing…" onChange={event => update({ body: event.target.value })} onBlur={() => persist.current()}
         onPaste={event => {

@@ -1,19 +1,21 @@
 import { jsPDF } from 'jspdf';
-import type { NoteDocument, NoteImage } from './model';
+import { printInk, type NoteDocument, type NoteImage } from './model';
 
 const width = 595, height = 842, margin = 55, lineHeight = 19;
 const bodySize = 12;
 
-type PdfOptions = { paper?: NoteDocument['paper']; tone?: NoteDocument['tone']; images?: (NoteImage & { bytes: Uint8Array })[] };
-const paperColors = { system: '#ffffff', ivory: '#f7f1e0', sage: '#e6eddf', rose: '#f5e6e1' };
+type PdfOptions = { font?: NoteDocument['font']; ink?: NoteDocument['ink']; paper?: NoteDocument['paper']; tone?: NoteDocument['tone']; images?: (NoteImage & { bytes: Uint8Array })[] };
+const paperColors = { system: '#ffffff', ivory: '#f7f1e0', sage: '#e6eddf', rose: '#f5e6e1', apricot: '#ffe8cf', lilac: '#eee4f1' };
 
 export function journalPdf(day: string, note: string, title = 'Daily notes', options: PdfOptions = {}): Uint8Array<ArrayBuffer> {
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
   pdf.setProperties({ title: 'Daybook · ' + day, subject: title });
   const canvas = document.createElement('canvas');
   let ctx = canvas.getContext('2d')!;
+  const family = options.font === 'Serif' ? 'times' : options.font === 'Mono' ? 'courier' : 'helvetica';
+  const canvasFont = family === 'times' ? 'Times New Roman, serif' : family === 'courier' ? 'Courier New, monospace' : 'Arial, sans-serif';
   const measure = (text: string, size = bodySize, bold = false) => {
-    ctx.font = (bold ? 'bold ' : '') + size + 'px Arial, sans-serif';
+    ctx.font = (bold ? 'bold ' : '') + size + 'px ' + canvasFont;
     return ctx.measureText(text).width;
   };
   const safeLineWidth = width - margin * 2 - 15;
@@ -36,7 +38,7 @@ export function journalPdf(day: string, note: string, title = 'Daily notes', opt
   });
 
   function draw(text: string, y: number, size: number, color: string, bold = false) {
-    pdf.setTextColor(color).setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size);
+    pdf.setTextColor(color).setFont(family, bold ? 'bold' : 'normal').setFontSize(size);
     if (/^[\x20-\x7e\xa0-\xff]*$/.test(text)) {
       pdf.text(text, margin, y);
       return;
@@ -47,7 +49,7 @@ export function journalPdf(day: string, note: string, title = 'Daily notes', opt
     canvas.height = lineHeight * 3;
     ctx = canvas.getContext('2d')!;
     ctx.scale(3, 3);
-    ctx.font = (bold ? 'bold ' : '') + size + 'px Arial, sans-serif';
+    ctx.font = (bold ? 'bold ' : '') + size + 'px ' + canvasFont;
     ctx.fillStyle = color;
     const baseline = Math.ceil(size * 1.3);
     ctx.fillText(text, 1, baseline);
@@ -80,7 +82,7 @@ export function journalPdf(day: string, note: string, title = 'Daily notes', opt
   header(page);
   for (const line of rows) {
     if (y > height - 68) { pdf.addPage(); header(++page); y = 149; }
-    draw(line, y, bodySize, '#22241d');
+    draw(line, y, bodySize, printInk[options.ink ?? 'Auto']);
     y += lineHeight;
   }
   for (const image of options.images ?? []) {

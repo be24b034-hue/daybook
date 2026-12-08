@@ -17,9 +17,13 @@ export type Settings = {
   sound?: boolean;
 };
 export const notePageStyles = ['plain', 'ruled', 'grid', 'dots'] as const;
-export const notePageColors = ['system', 'ivory', 'sage', 'rose'] as const;
+export const notePageColors = ['system', 'ivory', 'sage', 'rose', 'apricot', 'lilac'] as const;
 export type NoteImage = { id: string; name: string; width: number };
+export const noteFonts = ['Sans', 'Serif', 'Mono'] as const;
+export const noteInks = ['Auto', 'Mulberry', 'Forest', 'Sepia'] as const;
+export const printInk = { Auto: '#22241d', Mulberry: '#722449', Forest: '#245643', Sepia: '#724523' };
 export type NoteDocument = {
+  font?: typeof noteFonts[number]; ink?: typeof noteInks[number];
   paper?: typeof notePageStyles[number]; tone?: typeof notePageColors[number]; images?: NoteImage[];
   id: string; title: string; body: string; day: DayKey; pinned?: boolean };
 export type Data = { version: 1; documents?: NoteDocument[]; tasks: Task[]; days: Record<DayKey, Day>; categories: Category[]; settings: Settings;

@@ -3,7 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { isTauri, invoke } from '@tauri-apps/api/core';
 import { Capacitor } from '@capacitor/core';
 import type Database from '@tauri-apps/plugin-sql';
-import { defaults, fresh, id, validDay, attachmentNames, notePageStyles, notePageColors, type Data } from './model';
+import { defaults, fresh, id, validDay, attachmentNames, notePageStyles, notePageColors, noteFonts, noteInks, type Data } from './model';
 
 type Snapshot = { key: string; data: Data };
 type Photo = { id: string; image: Blob };
@@ -167,6 +167,8 @@ export async function importBackup(source: File) {
     !note || typeof note.id !== 'string' || !/^[a-z0-9]{1,30}$/i.test(note.id) ||
     typeof note.title !== 'string' || note.title.length > 70 || typeof note.body !== 'string' ||
     note.body.length > 20000 || !validDay(note.day) ||
+    (note.font !== undefined && !noteFonts.includes(note.font)) ||
+    (note.ink !== undefined && !noteInks.includes(note.ink)) ||
     (note.paper !== undefined && !notePageStyles.includes(note.paper)) ||
     (note.tone !== undefined && !notePageColors.includes(note.tone)) ||
     (note.images !== undefined && (!Array.isArray(note.images) || note.images.some(image =>
