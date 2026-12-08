@@ -1,6 +1,8 @@
+import { RichBody } from './rich-body';
+import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ChevronLeft, ChevronRight } from 'lucide-react';
-import { done, emptyDay, offset, pretty, setDay, taskSeries, validDay, type Task } from './model';
+import { Camera, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { deleteTrackedProgress, done, emptyDay, offset, pretty, setDay, taskSeries, validDay, type Task } from './model';
 import { journalDraftKey, useAction, useJournal } from './state';
 import { NoteFormatting, NotePreview } from './note-formatting';
 import { useJournalPdf } from './journal-export';
@@ -18,6 +20,7 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
   const notes = new Map(linked.flatMap(item => Object.entries(item.progressNotes ?? {})));
   const days = new Map<string, { taskId: string; name: string; date?: string }[]>();
   const addDay = (day: string, taskId: string, names: string[], dated?: string) => {
+    if (!names.length) return;
     days.set(day, [...(days.get(day) ?? []), ...names.map(name => ({ taskId, name, date: dated }))]);
   };
   for (const item of linked) {
@@ -50,9 +53,31 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
     finally { setBusy(false); }
   }
 
+  async function erase(day?: string) {
+    setBusy(true);
+    try {
+      await change(current => deleteTrackedProgress(current, taskSeries(task), day));
+      setConfirmed(undefined);
+      setOpened(undefined);
+      notice(day ? 'Progress entry deleted.' : 'Task deleted.');
+      if (!day) onClose();
+    } finally { setBusy(false); }
+  }
+  function deleteControl(day?: string) {
+    const target = day ?? 'task';
+    const title = day ? 'Delete entry' : 'Delete task';
+    if (confirmed !== target) return <Action icon={Trash2} variant="quiet" disabled={busy}
+      onClick={() => setConfirmed(target)}>{title}</Action>;
+    return <div className="progress-confirm" role="group" aria-label={title}>
+      <p>{day ? 'Delete photos, notes and completion for ' + pretty(day, {dateStyle:'long'}) + '?' :
+        'Delete “' + task.title + '” and all its occurrences, progress notes and photos?'}</p>
+      <Action disabled={busy} onClick={() => setConfirmed(undefined)}>Cancel</Action>
+      <Action variant="danger" disabled={busy} onClick={() => run(erase(day))}>Confirm delete</Action>
+    </div>;
+  }
   return <Modal title="Task progress" onClose={() => { if (!busy) onClose(); }} className="task-progress-dialog">
-    <h3>{task.title}</h3>
-    <p className="muted">{days.size} {days.size === 1 ? 'photo day' : 'photo days'} · {completed.size} {completed.size === 1 ? 'day completed' : 'days completed'}</p>
+    <div className="progress-entry-head"><h3>{task.title}</h3>{deleteControl()}</div>
+    <p className="muted">{photos.length} {photos.length === 1 ? 'photo' : 'photos'} · {days.size} {days.size === 1 ? 'photo day' : 'photo days'} · {completed.size} {completed.size === 1 ? 'day completed' : 'days completed'}</p>
     <div className="progress-upload">
       <label className="field"><span>Photo date</span><input type="date" value={date} max={today} onChange={event => setDate(event.target.value)} /></label>
       <Action variant="primary" icon={Camera} onClick={() => input.current?.click()} disabled={busy || !canLog}>{busy ? 'Saving photos…' : 'Add progress photos'}</Action>
@@ -62,7 +87,7 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
         if (files.length && canLog) run(upload(files));
       }} />
     </div>
-    {canLog && <ProgressNote key={date} initial={notes.get(date) ?? ''} save={saveNote} />}
+    {canLog && <ProgressNote key={date + '/' + (notes.get(date) ?? '')} initial={notes.get(date) ?? ''} save={saveNote} />}
     {activePhoto >= 0 && <figure className="progress-viewer">
       <Photo name={opened} alt="Selected progress photo" />
       <div className="photo-view-controls">
@@ -75,7 +100,7 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
     {!timeline.length && <p className="muted">Photos, notes, and completed days will appear here.</p>}
     <div className="task-photo-timeline">
       {timeline.map(day => <section key={day}>
-        <h4>{pretty(day, { dateStyle: 'long' })}{completed.has(day) && <small>Completed</small>}</h4>
+        <div className="progress-entry-head"><h4>{pretty(day, { dateStyle: 'long' })}{completed.has(day) && <small>Completed</small>}</h4>{deleteControl(day)}</div>
         {notes.get(day) && <p className="timeline-note">{notes.get(day)}</p>}
         {Boolean(days.get(day)?.length) && <ul>{days.get(day)?.map(({ taskId, name, date }, index) => {
           const photoKey = taskId + '/' + name;
@@ -84,7 +109,7 @@ export function TaskProgress({ task, initialDate, onClose }: { task: Task; initi
             {confirmed === photoKey ? <div className="photo-delete-options">
               <button type="button" onClick={() => run(removeTaskPhoto(taskId, name, date).then(() => { setConfirmed(undefined); if (opened === name) setOpened(undefined); }))}>Delete</button>
               <button type="button" onClick={() => setConfirmed(undefined)}>Keep</button>
-            </div> : <button className="photo-remove" type="button" aria-label={'Remove progress photo ' + (index + 1)} onClick={() => setConfirmed(photoKey)}>Remove</button>}
+            </div> : <button className="photo-remove" type="button" aria-label={'Delete photo ' + (index + 1) + ' from ' + pretty(day, { dateStyle: 'long' })} onClick={() => setConfirmed(photoKey)}>Delete photo</button>}
           </li>;
         })}</ul>}
       </section>)}
@@ -107,6 +132,9 @@ function ProgressNote({ initial, save }: { initial: string; save: (value: string
       <label className="field"><span>Progress note</span><textarea value={note} rows={3} maxLength={4000} disabled={busy}
         placeholder="What changed? What will you try next?" onChange={event => setNote(event.target.value)} /></label>
       <Action type="submit" disabled={busy || note.trim() === initial}>Save progress note</Action>
+      {initial && <Action variant="quiet" icon={Trash2} disabled={busy} onClick={() => {
+        setBusy(true); run(save('').finally(() => setBusy(false)));
+      }}>Delete note</Action>}
     </form>
   </details>;
 }
@@ -189,7 +217,7 @@ function JournalEntry({ date, draft, onDraft, save }: {
   const { data } = useJournal();
   const saved = data.days[date]?.journal ?? '';
   const text = draft ?? saved;
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<EditorView>(null);
   const [preview, setPreview] = useState(false);
   const pending = useRef<string | undefined>(undefined);
   const latest = useRef(draft);
@@ -201,7 +229,7 @@ function JournalEntry({ date, draft, onDraft, save }: {
     if (value === undefined || value === pending.current) return;
     pending.current = value;
     setStatus('Saving…');
-    const journal = value.trimEnd();
+    const journal = value.trim() ? value : undefined;
     void save(() => ({ journal: journal || undefined })).then(() => {
       onDraft(undefined, value);
       setStatus('Saved on this device');
@@ -217,15 +245,12 @@ function JournalEntry({ date, draft, onDraft, save }: {
   useEffect(() => () => persist.current(), []);
   return <form className="journal-entry" onSubmit={event => { event.preventDefault(); persist.current(); }}>
     <label htmlFor="journal-entry"><time dateTime={date}>{pretty(date, { dateStyle: 'full' })}</time></label>
-    <NoteFormatting input={input} text={text} preview={preview} toggle={() => setPreview(!preview)}
-      update={value => { onDraft(value === saved && pending.current === undefined ? undefined : value); setStatus('Editing'); }} />
-    {preview ? <NotePreview text={text} /> :
-      <textarea ref={input} id="journal-entry" value={text} rows={9} maxLength={20000} placeholder="What’s on your mind?"
-        onChange={event => {
-          const value = event.target.value;
-          onDraft(value === saved && pending.current === undefined ? undefined : value);
-          setStatus('Editing');
-        }} />}
+    <NoteFormatting input={input} preview={preview} toggle={() => setPreview(!preview)} />
+    {preview ? <NotePreview text={text} /> : <RichBody editor={input} id="journal-entry" label="Journal entry"
+      value={text} placeholder="What’s on your mind?" change={value => {
+        onDraft(value === saved && pending.current === undefined ? undefined : value);
+        setStatus('Editing');
+      }} />}
     <div className="journal-actions">
       <Action variant="primary" type="submit" disabled={draft === undefined}>Save now</Action>
       <span role="status">{status || (draft !== undefined ? 'Draft on this device' : saved ? 'Saved on this device' : '')}</span>

@@ -30,6 +30,29 @@ export type Data = { version: 1; documents?: NoteDocument[]; tasks: Task[]; days
   favourites: number[]; sessions: { id: string; task?: string; date: DayKey; minutes: number }[];
   best: number; milestones: number[];
 };
+/** Progress groups recurring versions and carried copies by their stable series id. */
+export function deleteTrackedProgress(data: Data, series: string, date?: DayKey): Data {
+  const linked = new Set(data.tasks.filter(task => taskSeries(task) === series).map(task => task.id));
+  const days = { ...data.days };
+  for (const [day, entry] of Object.entries(days)) {
+    if (date && date !== day) continue;
+    const items = { ...entry.items };
+    for (const id of linked) {
+      if (!date) delete items[id];
+      else if (items[id]?.done) items[id] = { ...items[id], done:false };
+    }
+    days[day] = { ...entry, items, focusTask: !date && entry.focusTask === series ? undefined : entry.focusTask };
+  }
+  if (!date) return { ...data, days, tasks:data.tasks.filter(task => !linked.has(task.id)),
+    sessions:data.sessions.map(session => session.task && linked.has(session.task) ? {...session, task:undefined} : session) };
+  return { ...data, days, tasks:data.tasks.map(task => {
+    if (!linked.has(task.id)) return task;
+    const progressPhotos = {...task.progressPhotos}, progressNotes = {...task.progressNotes};
+    delete progressPhotos[date];
+    delete progressNotes[date];
+    return {...task, photos:task.start === date ? undefined : task.photos, progressPhotos, progressNotes};
+  }) };
+}
 export const attachmentNames = (data: Data) => [
   ...data.tasks.flatMap(taskPhotoNames),
   ...(data.documents ?? []).flatMap(note => (note.images ?? []).map(image => image.id)),

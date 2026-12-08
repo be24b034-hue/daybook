@@ -1,3 +1,5 @@
+import { RichBody } from './rich-body';
+import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Copy, FileText, ImagePlus, Pin, Plus, Trash2 } from 'lucide-react';
 import { id, notePageStyles, notePageColors, noteFonts, noteInks, printInk, type NoteDocument } from './model';
@@ -113,7 +115,7 @@ function DocumentEditor({ document, save, remove, duplicate, exportControls, exp
   const [status, setStatus] = useState('');
   const [preview, setPreview] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<EditorView>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const inFlight = useRef<string | undefined>(undefined);
@@ -184,15 +186,11 @@ function DocumentEditor({ document, save, remove, duplicate, exportControls, exp
       <input ref={picker} hidden type="file" accept="image/*" multiple aria-label="Choose note images"
         onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; run(attach(files)); }} />
     </div>
-    <NoteFormatting input={input} text={value.body} update={body => update({ body })} preview={preview} toggle={() => setPreview(!preview)} />
+    <NoteFormatting input={input} preview={preview} toggle={() => setPreview(!preview)} />
     <div className="document-sheet" data-font={value.font ?? 'Sans'} data-ink={value.ink ?? 'Auto'} style={{ color: value.ink && value.ink !== 'Auto' ? printInk[value.ink] : undefined }} data-paper={value.paper ?? 'plain'} data-tone={value.tone ?? 'system'}>
-      {preview ? <NotePreview text={value.body} /> : <textarea ref={input} aria-label="Note body" value={value.body} maxLength={20000}
-        placeholder="Start writing…" onChange={event => update({ body: event.target.value })} onBlur={() => persist.current()}
-        onPaste={event => {
-          const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
-          if (!files.length) return;
-          event.preventDefault(); run(attach(files));
-        }} />}
+      {preview ? <NotePreview text={value.body} /> : <RichBody editor={input} label="Note body" value={value.body}
+        placeholder="Start writing…" change={body => update({body})} blur={() => persist.current()}
+        attach={files => run(attach(files))} />}
       {document.images?.map((image, index) => <NotePicture key={image.id} image={image} index={index}
         resize={width => resizeImage(image.id, width)} remove={() => removeImage(image.id)} />)}
     </div>

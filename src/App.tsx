@@ -11,7 +11,6 @@ import { Action, IconAction, Mark, Modal, pageMotion, spring, swatches } from '.
 import { Onboarding } from './onboarding';
 import { Planner, ranges, type Range } from './planner';
 import { Focus, Review, TaskEditor } from './dialogs';
-import { TaskProgress, JournalPage } from './journal-views';
 import { FullscreenButton } from './view-controls';
 import { DailyQuote, MonthTally } from './diary-details';
 import { ArtworkPanel } from './artwork';
@@ -19,6 +18,8 @@ import { QuickPopup } from './windows';
 import { useReactive } from './reactive';
 import { usePageEntrance } from './entrance';
 
+const JournalPage = lazy(() => import('./journal-views').then(module => ({ default: module.JournalPage })));
+const TaskProgress = lazy(() => import('./journal-views').then(module => ({ default: module.TaskProgress })));
 const Progress = lazy(() => import('./progress'));
 const NotesLibrary = lazy(() => import('./notes-library'));
 const Insights = lazy(() => import('./insights'));
@@ -247,7 +248,7 @@ function Journal() {
       await change(current => setItem(current, date, task.id, { hidden: true }));
       close(); notice('Task deleted.', () => run(change(current => setItem(current, date, task.id, { hidden: false }))));
     }} />}
-    {!locked && overlay?.kind === 'task-progress' && <TaskProgress task={overlay.task} initialDate={overlay.date} onClose={close} />}
+    {!locked && overlay?.kind === 'task-progress' && <Suspense fallback={null}><TaskProgress task={overlay.task} initialDate={overlay.date} onClose={close} /></Suspense>}
     {!locked && overlay?.kind === 'review' && <Review date={overlay.date} onClose={close} />}
     {!locked && overlay?.kind === 'focus' && <Focus task={overlay.task} onClose={close} />}
     {!locked && overlay?.kind === 'palette' && <Palette date={date} go={next => { go(next); close(); }} newTask={() => newTask(draftDate)} review={() => setOverlay({ kind: 'review', date })} edit={task => editTask(task, date, true)} close={close} />}
