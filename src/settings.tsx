@@ -60,6 +60,7 @@ export default function Settings({ install, installed }: { install: () => void; 
           </button>)}
         </div>
         <div className="theme-radios" aria-label="Theme">{appearance.map(({ id, name }) => <label key={id}><input type="radio" name="theme" checked={id === settings.theme} onChange={() => run(save({ theme: id }))} />{name}</label>)}</div>
+        <Toggle title="Background doodles" icon={ImagePlus} checked={settings.doodles !== false} onChange={doodles => run(save({ doodles }))} />
         <Toggle title="Artwork panel" icon={PanelTop} checked={settings.artwork !== false} onChange={value => run(save({ artwork: value }))} />
         <SettingRow icon={ImagePlus} title="Choose my own images" detail="" color="" onClick={() => artworkInput.current?.click()} />
         <input ref={element => { artworkInput.current = element; element?.setAttribute('webkitdirectory', ''); }} multiple hidden type="file" aria-label="Choose artwork folder" onChange={event => {

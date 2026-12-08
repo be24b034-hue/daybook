@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Capacitor } from '@capacitor/core';
+import type { NoteDocument, Sticky } from './model';
 import { saveFile } from './data';
 
 type Permission = 'granted' | 'denied' | 'prompt';
@@ -61,8 +62,18 @@ export async function disconnectJournalFolder() {
 
 export const journalPdfName = (day: string) => `Daybook-${day}.pdf`;
 
-export async function downloadJournalPdf(day: string, bytes: Uint8Array<ArrayBuffer>) {
-  const name = journalPdfName(day);
+const pdfSlug = (title?: string) => (title?.trim() || 'Note').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'note';
+export function stickyPdfName(day: string, note: Sticky) {
+  const title = pdfSlug(note.title);
+  const noteId = note.id.replace(/[^a-z0-9]/gi, '').slice(0, 30);
+  return 'Daybook-' + day + '-' + noteId + '-' + (title || 'note') + '.pdf';
+}
+
+export function documentPdfName(note: NoteDocument) {
+  return 'Daybook-Note-' + note.id + '-' + pdfSlug(note.title) + '.pdf';
+}
+
+export async function downloadJournalPdf(name: string, bytes: Uint8Array<ArrayBuffer>) {
   if (isTauri() || Capacitor.isNativePlatform()) return saveFile(name, bytes, 'application/pdf');
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
   const link = Object.assign(document.createElement('a'), { href: url, download: name });
@@ -71,10 +82,12 @@ export async function downloadJournalPdf(day: string, bytes: Uint8Array<ArrayBuf
   window.setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
 
-export async function writeJournalPdf(day: string, bytes: Uint8Array<ArrayBuffer>) {
-  const name = journalPdfName(day);
+export async function writeJournalPdf(name: string, bytes: Uint8Array<ArrayBuffer>, previous?: string) {
   if (isTauri()) {
-    await invoke('write_journal_pdf', bytes, { headers: { 'x-daybook-filename': name } });
+    await invoke('write_journal_pdf', bytes, { headers: {
+      'x-daybook-filename': name,
+      ...(previous && previous !== name ? { 'x-daybook-previous-filename': previous } : {}),
+    } });
     return;
   }
   if (!selected || await selected.queryPermission(options) !== 'granted') throw new Error('Reconnect the PDF folder to resume exports.');
@@ -82,4 +95,8 @@ export async function writeJournalPdf(day: string, bytes: Uint8Array<ArrayBuffer
   const writer = await file.createWritable();
   try { await writer.write(bytes); await writer.close(); }
   catch (error) { await writer.abort().catch(() => {}); throw error; }
+  if (previous && previous !== name) {
+    try { await selected.removeEntry(previous); }
+    catch (error) { if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error; }
+  }
 }

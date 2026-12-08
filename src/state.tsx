@@ -3,6 +3,8 @@ import { deletePhoto, importBackup, preparePhoto, putPhoto, read, replace, write
 import { fresh, key, setDay, streaks, taskPhotoNames, type Data } from './model';
 
 export const journalDraftKey = 'daybook-journal-drafts';
+export const stickyDraftPrefix = 'daybook-sticky-draft:';
+export const documentDraftPrefix = 'daybook-document-draft:';
 
 type Toast = { id: string; message: string; action?: () => void; label: string };
 type Store = {
@@ -130,7 +132,12 @@ export function StoreProvider({ children, loading }: { children: ReactNode; load
   return <Context.Provider value={{ data, today, celebrate, toasts, dismissToast, notice, change, attach, removeDailyPhoto, addTaskPhotos, removeTaskPhoto, restore, clear }}>{children}</Context.Provider>;
 }
 function clearJournalDrafts() {
-  try { localStorage.removeItem(journalDraftKey); } catch { /* Storage may be disabled. */ }
+  try {
+    localStorage.removeItem(journalDraftKey);
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(stickyDraftPrefix) || key.startsWith(documentDraftPrefix)) localStorage.removeItem(key);
+    }
+  } catch { /* Storage may be disabled. */ }
 }
 
 export function useJournal() {

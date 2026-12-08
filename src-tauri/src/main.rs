@@ -48,11 +48,37 @@ fn read_journal_folder(app: &AppHandle) -> Result<Option<std::path::PathBuf>, St
     }
 }
 
+fn journal_pdf_identity(name: &str) -> Option<&str> {
+    let stem = name.strip_suffix(".pdf")?;
+    if !stem.is_ascii() || !stem.starts_with("Daybook-") || stem.len() > 98 {
+        return None;
+    }
+    if let Some(rest) = stem.strip_prefix("Daybook-Note-") {
+        let (id, title) = rest.split_once('-')?;
+        if valid_note_filename_parts(id, title) { return Some(&stem[..13 + id.len()]); }
+        return None;
+    }
+    if stem.len() < 18 { return None; }
+    let date = &stem.as_bytes()[8..18];
+    if !date.iter().enumerate().all(|(i, byte)| {
+        if i == 4 || i == 7 { *byte == b'-' } else { byte.is_ascii_digit() }
+    }) {
+        return None;
+    }
+    if stem.len() == 18 { return Some(stem); }
+    let rest = stem[18..].strip_prefix('-')?;
+    let (id, title) = rest.split_once('-')?;
+    valid_note_filename_parts(id, title).then_some(&stem[..19 + id.len()])
+}
+
+fn valid_note_filename_parts(id: &str, title: &str) -> bool {
+    !id.is_empty() && !title.is_empty() && id.len() <= 30 && title.len() <= 48
+        && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && title.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
 fn journal_pdf_name(name: &str) -> bool {
-    let b = name.as_bytes();
-    b.len() == 22 && name.starts_with("Daybook-") && name.ends_with(".pdf")
-        && b[12] == b'-' && b[15] == b'-'
-        && b[8..18].iter().enumerate().all(|(i, value)| i == 4 || i == 7 || value.is_ascii_digit())
+    journal_pdf_identity(name).is_some()
 }
 
 #[tauri::command]
@@ -89,6 +115,10 @@ async fn write_journal_pdf(app: AppHandle, request: tauri::ipc::Request<'_>) -> 
         .ok_or("Invalid journal PDF filename.")?.to_owned();
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("Expected a PDF.".into()); };
     if !bytes.starts_with(b"%PDF-") || bytes.len() > 32_000_000 { return Err("Invalid journal PDF.".into()); }
+    let previous = request.headers().get("x-daybook-previous-filename")
+        .and_then(|value| value.to_str().ok()).filter(|value| *value != name)
+        .filter(|value| journal_pdf_identity(value) == journal_pdf_identity(&name))
+        .map(str::to_owned);
     let pdf = bytes.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let folder = read_journal_folder(&app)?.ok_or("Choose a PDF export folder first.")?;
@@ -101,6 +131,11 @@ async fn write_journal_pdf(app: AppHandle, request: tauri::ipc::Request<'_>) -> 
         if let Err(err) = result.and_then(|_| std::fs::rename(&temporary, &file)) {
             let _ = std::fs::remove_file(temporary);
             return Err(err.to_string());
+        }
+        if let Some(old) = previous {
+            if let Err(err) = std::fs::remove_file(folder.join(old)) {
+                if err.kind() != std::io::ErrorKind::NotFound { return Err(err.to_string()); }
+            }
         }
         Ok(())
     }).await.map_err(|err| err.to_string())?

@@ -13,9 +13,11 @@ A private planner for what you need to do and what you want to remember. Daybook
 
 The Windows installers are unsigned. If SmartScreen appears, choose **More info → Run anyway**. For the APK, open the download on Android and allow installation from your browser or file manager when prompted. To install the web app, open it in Chrome and choose **Install app** or **Add to Home screen**. The first PWA launch needs internet so the app can cache its files.
 
-## Daily notes and PDFs
+## Class notes, daily notes and PDFs
 
-Open **Journal**, then expand **PDF export** and choose a folder in the Windows app or a supported desktop browser such as Chrome or Edge. Writing updates that date’s `Daybook-YYYY-MM-DD.pdf`. If the browser asks for renewed access, choose **Reconnect folder**. Use **Export PDF** for an individual note on other devices. ZIP backups include saved notes, task history, and photos.
+Create titled documents in **Notes** for class notes and other writing independent of the calendar. Use formatting, preview, search, pin, duplicate, delete, and export each document separately.
+
+Open **Journal**, then expand **PDF export** and choose a folder in the Windows app or a supported desktop browser such as Chrome or Edge. Writing updates that date’s `Daybook-YYYY-MM-DD.pdf`. Each titled sticky note also gets an individual PDF. Renaming a sticky updates its filename. Use the note toolbar for titles, pins, paper colors, checklists, copies, and PDF export. If the browser asks for renewed access, choose **Reconnect folder**. Use **Export PDF** for an individual note on other devices. ZIP backups include saved notes, task history, and photos.
 
 ## Features
 

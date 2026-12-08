@@ -156,8 +156,18 @@ export async function importBackup(source: File) {
       data.sessions.some(session => !session || !validDay(session.date) || !finite(session.minutes)) ||
       !Array.isArray(data.milestones) || !finite(data.best) ||
       Object.entries(data.days).some(([date, day]) => !validDay(date) || !day || !record(day.items) || (day.journal !== undefined && (typeof day.journal !== 'string' || day.journal.length > 20000)) ||
+        (day.stickies !== undefined && (!Array.isArray(day.stickies) || day.stickies.some(note =>
+          !note || typeof note.id !== 'string' || !/^[a-z0-9]{1,30}$/i.test(note.id) || typeof note.text !== 'string' || note.text.length > 1000 ||
+          (note.title !== undefined && (typeof note.title !== 'string' || note.title.length > 70))) ||
+          new Set(day.stickies.map(note => note.id)).size !== day.stickies.length)) ||
         (day.photo && (!photoPath.test('photos/' + day.photo) || !files['photos/' + day.photo])))) {
     throw new Error('The backup is incomplete or uses an unsupported format.');
+  }
+  if (data.documents !== undefined && (!Array.isArray(data.documents) || data.documents.some(note =>
+    !note || typeof note.id !== 'string' || !/^[a-z0-9]{1,30}$/i.test(note.id) ||
+    typeof note.title !== 'string' || note.title.length > 70 || typeof note.body !== 'string' ||
+    note.body.length > 20000 || !validDay(note.day)) || new Set(data.documents.map(note => note.id)).size !== data.documents.length)) {
+    throw new Error('Invalid standalone notes in backup.');
   }
   data.settings = { ...defaults, ...data.settings, lock: false, onboarded: true };
   const images: Photo[] = [];

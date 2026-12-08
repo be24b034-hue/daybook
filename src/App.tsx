@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
-import { Activity, ArrowDownToLine, CalendarDays, CalendarRange, CheckCircle2, Command, Image, LockKeyhole, BookOpen, Minus, PanelRight, Plus, Search, Settings as SettingsIcon, Square, X, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowDownToLine, CalendarDays, CalendarRange, CheckCircle2, Command, Image, LockKeyhole, BookOpen, NotebookPen, Minus, PanelRight, Plus, Search, Settings as SettingsIcon, Square, X, type LucideIcon } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Capacitor } from '@capacitor/core';
 import { emitTo, listen } from '@tauri-apps/api/event';
@@ -20,17 +20,19 @@ import { useReactive } from './reactive';
 import { usePageEntrance } from './entrance';
 
 const Progress = lazy(() => import('./progress'));
+const NotesLibrary = lazy(() => import('./notes-library'));
 const Insights = lazy(() => import('./insights'));
 const Settings = lazy(() => import('./settings'));
 const Playground = import.meta.env.DEV ? lazy(() => import('./playground')) : null;
 
-type Screen = 'today' | 'progress' | 'journal' | 'insights' | 'settings';
+type Screen = 'today' | 'progress' | 'journal' | 'notes' | 'insights' | 'settings';
 type Overlay = { kind: 'task-progress'; task: Task; date: string } | { kind: 'task'; task: Task; date: string; existing: boolean } | { kind: 'review'; date: string } |
   { kind: 'focus'; task: Task } | { kind: 'palette' } | { kind: 'install' };
 type InstallPrompt = Event & { prompt: () => Promise<unknown>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 const navigation: { id: Screen; name: string; Icon: LucideIcon }[] = [
   { id: 'today', name: 'Today', Icon: CalendarDays }, { id: 'progress', name: 'Progress', Icon: Image },
   { id: 'journal', name: 'Journal', Icon: BookOpen },
+  { id: 'notes', name: 'Notes', Icon: NotebookPen },
   { id: 'insights', name: 'Insights', Icon: Activity }, { id: 'settings', name: 'Settings', Icon: SettingsIcon },
 ];
 const currentScreen = () => {
@@ -171,7 +173,7 @@ function Journal() {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  const showArt = art && wide;
+  const showArt = art && wide && screen !== 'notes';
   const journalDate = screen === 'today' && range !== 'Later' ? date : today;
   const added = (day: string) => notice('Added to ' + dateOf(day).toLocaleDateString('en-GB', { weekday: 'short' }) + ', ' + dateOf(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
     () => { pickDate(day); go('today'); }, 'View');
@@ -191,7 +193,7 @@ function Journal() {
   return <>
     {desktop() && <TitleBar artwork={art} toggle={() => run(change(current => ({ ...current, settings: { ...current.settings, artwork: !art } })))} />}
     {!data.settings.onboarded ? <Onboarding /> : locked ? <div className="locked"><Mark size={75} animated /><h1>Daybook is locked.</h1><Action variant="primary" icon={LockKeyhole} disabled={authenticating} onClick={() => run(tryUnlock())}>Unlock Daybook</Action></div> :
-      <div className={'app-shell ' + (desktop() ? 'is-desktop-app ' : '') + (art ? 'with-art' : '')}>
+      <div data-doodles={data.settings.doodles !== false} className={'app-shell ' + (desktop() ? 'is-desktop-app ' : '') + (showArt ? 'with-art' : '')}>
         <input ref={upload} type="file" hidden accept="image/*" aria-label="Add today’s photo" onChange={event => {
           const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
           if (file) run(attach(today, file).then(() => notice('Photo saved.')));
@@ -216,14 +218,15 @@ function Journal() {
           {screen !== 'today' && messages}
           <div key={screen} className="screen-content"><Suspense fallback={<div className="page-skeleton" />}>
               {screen === 'today' && <motion.div key="today" {...pageMotion}><Planner taskProgress={(task, date) => setOverlay({ kind: 'task-progress', task, date })} openJournal={() => go('journal')} messages={messages} added={added} range={range} setRange={pickRange} date={date} setDate={pickDate} edit={editTask} focus={task => setOverlay({ kind: 'focus', task })} review={date => setOverlay({ kind: 'review', date })} progress={() => { setPhotoDate(date); go('progress'); }} /></motion.div>}
+              {screen === 'notes' && <NotesLibrary key="notes" />}
               {screen === 'journal' && <motion.div key="journal" {...pageMotion}><JournalPage initialDate={date} /></motion.div>}
               {screen === 'progress' && <Progress key="progress" initialPhoto={photoDate} taskProgress={task => setOverlay({ kind: 'task-progress', task, date: today })} />}
               {screen === 'insights' && <Insights key="insights" />}
               {screen === 'settings' && <Settings key="settings" install={() => run(install())} installed={installed} />}
           </Suspense></div>
-          {!showArt && <DailyQuote date={journalDate} />}
+          {!showArt && screen !== 'notes' && <DailyQuote date={journalDate} />}
         </main>
-        {showArt && <ArtworkPanel mood={screen === 'journal' ? 'settings' : screen} date={journalDate} />}
+        {showArt && <ArtworkPanel mood={screen === 'journal' || screen === 'notes' ? 'settings' : screen} date={journalDate} />}
         <nav className="mobile-nav" aria-label="Mobile navigation">
           {navigation.map(({ id, name, Icon }, index) => <div className="mobile-nav-slot" key={id} style={{ gridColumn: index + 1 }}>
             <NavItem mobile Icon={Icon} name={name} active={screen === id && (id !== 'today' || (date === today && range !== 'Later'))} onClick={() => { if (id === 'today') pickRange('Today'); go(id); }} /></div>)}
